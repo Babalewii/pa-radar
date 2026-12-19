@@ -1,0 +1,9 @@
+{
+  "name": "pa-radar-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Synthetic PA Radar server scanner that posts setups with charts to Telegram",
+  "scripts": { "start": "node scan.js" },
+  "dependencies": { "@napi-rs/canvas": "*" },
+  "engines": { "node": ">=22" }
+}
