@@ -182,7 +182,7 @@ Object.keys(WATCH).forEach(k=>{if(!seen[k]&&!REAL[k]){delete WATCH[k];delete sig
 if(!WATCH[csym])csym=Object.keys(WATCH)[0];lastDisc=Date.now();fillOpts();}catch(e){if(e.message==="closed")throw e;}}
 
 // ===== TELEGRAM ALERTS (chart image + long/short box) =====
-const TG_TOKEN="8926167550:AAHe0rUHnl7hzERk8itjqwhhPJR7gGiOxww",TG_CHAT="6905387291",TG_ON=TG_TOKEN!=="PASTE_TOKEN_HERE",TG_MAXAGE=3600;
+const TG_TOKEN="8926167550:AAHe0rUHnl7hzERk8itjqwhhPJR7gGiOxww",TG_CHAT="-1005839502679",TG_ON=TG_TOKEN!=="PASTE_TOKEN_HERE",TG_MAXAGE=3600;
 let tgSent={};try{tgSent=JSON.parse(localStorage.getItem("pa-tg")||"{}");}catch(e){}
 function tgNew(k){if(tgSent[k])return false;tgSent[k]=Date.now();const cut=Date.now()-2592e5;
 Object.keys(tgSent).forEach(x=>{if(tgSent[x]<cut)delete tgSent[x];});
