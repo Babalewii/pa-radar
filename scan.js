@@ -154,6 +154,41 @@ const nm=s=>WATCH[s]?WATCH[s][0]:s;
 let state={sent:{}};try{state=JSON.parse(fs.readFileSync(STATE_FILE,"utf8"));if(!state.sent)state.sent={};}catch(e){}
 function saveState(){const cut=Date.now()-2592e5;Object.keys(state.sent).forEach(k=>{if(state.sent[k]<cut)delete state.sent[k];});fs.writeFileSync(STATE_FILE,JSON.stringify(state));}
 
+// ===== OUTCOME TRACKING =====
+// Every sent signal is saved to results.json. Each run, open signals are checked against M1 candles since entry.
+// Model: half closes at TP1, stop then moves to entry (breakeven), the other half runs to TP2.
+// If one candle touches both the stop and a target, the stop counts first (conservative).
+const RES_FILE=process.env.RESULTS_FILE||"results.json",EXPIRE=48*3600;
+let RS={sigs:{}};try{RS=JSON.parse(fs.readFileSync(RES_FILE,"utf8"));if(!RS.sigs)RS.sigs={};}catch(e){}
+function saveRes(){fs.writeFileSync(RES_FILE,JSON.stringify(RS,null,1));}
+function record(x){RS.sigs[x.key]={key:x.key,sym:x.sym,name:x.r.name,dir:x.r.dir,kind:x.r.kind||"SCAN",type:x.r.type,entry:x.r.entry,sl:x.r.sl,tp1:x.r.tp1,tp2:x.r.tp2,from:x.from,sent:Math.floor(Date.now()/1000),status:"OPEN"};}
+function judge(s,cs,now){const d=s.dir,rk=Math.abs(s.entry-s.sl),rr1=Math.abs(s.tp1-s.entry)/rk,rr2=Math.abs(s.tp2-s.entry)/rk;
+const up=(k,p)=>d===1?k.h>=p:k.l<=p,dn=(k,p)=>d===1?k.l<=p:k.h>=p;let t1=0;
+for(const k of cs){if(k.t<s.from)continue;
+if(!t1){if(dn(k,s.sl))return{status:"LOSS",r:-1,closed:k.t};
+if(up(k,s.tp1)){t1=k.t;if(up(k,s.tp2))return{status:"WIN",r:.5*rr1+.5*rr2,tp1At:t1,closed:k.t};}}
+else{if(dn(k,s.entry))return{status:"BE",r:.5*rr1,tp1At:t1,closed:k.t};if(up(k,s.tp2))return{status:"WIN",r:.5*rr1+.5*rr2,tp1At:t1,closed:k.t};}}
+if(now-s.from>EXPIRE)return t1?{status:"TP1",r:.5*rr1,tp1At:t1,closed:Math.floor(now)}:{status:"EXPIRED",r:0,closed:Math.floor(now)};
+return{status:"OPEN",tp1At:t1||undefined};}
+async function getSince(ws,sym,from){const m=await request(ws,{ticks_history:sym,style:"candles",granularity:60,start:from,end:"latest",count:5000});
+if(!m.candles)throw new Error((m.error&&m.error.message)||"no data");return m.candles.map(x=>({o:+x.open,h:+x.high,l:+x.low,c:+x.close,t:x.epoch}));}
+async function trackOpen(ws){const done=[];
+for(const s of Object.values(RS.sigs).filter(q=>q.status==="OPEN")){try{await sleep(DELAY);const j=judge(s,await getSince(ws,s.sym,s.from),Date.now()/1000);
+Object.assign(s,j);if(j.status!=="OPEN")done.push(s);}catch(e){if(e.message==="closed"||e.message==="timeout")break;console.log("track skip",s.sym,e.message);}}
+console.log("tracking:",Object.values(RS.sigs).filter(q=>q.status==="OPEN").length,"open,",done.length,"closed this run");return done;}
+const fr=n=>(n>=0?"+":"")+n.toFixed(2)+"R";
+function outcomeLine(s){const t="<b>"+s.name+" "+(s.dir===1?"LONG":"SHORT")+"</b>";
+return s.status==="WIN"?"✅ "+t+" hit TP2 ("+fr(s.r)+")":s.status==="BE"?"⚖️ "+t+" hit TP1, then returned to entry ("+fr(s.r)+")":
+s.status==="TP1"?"🟡 "+t+" hit TP1, expired before TP2 ("+fr(s.r)+")":s.status==="LOSS"?"❌ "+t+" stopped out (-1.00R)":"⏱ "+t+" expired without hitting TP1 or SL (0R)";}
+function summary(){const C=Object.values(RS.sigs).filter(s=>s.status!=="OPEN"&&s.status!=="EXPIRED");if(!C.length)return null;
+const agg=L=>{const w=L.filter(s=>s.status!=="LOSS").length,R=L.reduce((a,s)=>a+s.r,0);return{n:L.length,wr:w/L.length*100,R,avg:R/L.length};};
+const fmt=(k,a)=>k+": "+a.n+" trades, "+a.wr.toFixed(0)+"% hit TP1, "+fr(a.R)+" total, "+fr(a.avg)+" avg";
+const by={};C.forEach(s=>(by[s.kind]=by[s.kind]||[]).push(s));
+return"📊 <b>Track record</b>\n"+fmt("All",agg(C))+"\n"+Object.keys(by).sort().map(k=>fmt(k,agg(by[k]))).join("\n")+"\nStill open: "+Object.values(RS.sigs).filter(s=>s.status==="OPEN").length;}
+async function report(done){for(const s of done){await tgSend(outcomeLine(s),null);await sleep(1500);}
+const sm=summary(),day=Math.floor(Date.now()/864e5);if(sm)console.log(sm.replace(/<[^>]+>/g,""));
+if(sm&&RS.sumDay!==day){if(await tgSend(sm,null))RS.sumDay=day;}}
+
 function catOf(a){if(a.market!=="synthetic_index")return null;const sm=a.submarket;
 if(sm==="random_index")return V;if(sm==="crash_boom")return BC;if(sm==="step_index"||sm==="jump_index")return SJ;return SY;}
 async function discover(ws){try{const m=await request(ws,{active_symbols:"brief",product_type:"basic"}),L=m.active_symbols;if(!L||!L.length)return;const seen={};
@@ -203,10 +238,10 @@ f.append("text",text);return tgApi("sendMessage",f);}
 
 function collectDaily(sym,dd,m,out){const now=Date.now()/1000;
 dd.sigs.forEach(x=>{if(now-(x.t+900)>TG_MAXAGE)return;
-out.push({key:"D|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t,m,r:{...x,name:nm(sym),sub:"M15 · "+x.type+" · "+utc(x.t+900),when:utc(x.t+900),extra:"Daily bias: "+dd.lv.bias,
+out.push({key:"D|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t,sym,from:x.t+900,m,r:{...x,name:nm(sym),sub:"M15 · "+x.type+" · "+utc(x.t+900),when:utc(x.t+900),extra:"Daily bias: "+dd.lv.bias,
 lines:[{p:dd.lv.pdh,l:"PDH",c:"#f59e0b"},{p:dd.lv.pdl,l:"PDL",c:"#38bdf8"}]}});});}
 function collectScan(sym,a,m,out){if(!STAGES.includes(a.stage))return;const rk=Math.abs(a.entry-a.sl);
-out.push({key:"S|"+sym+"|"+a.dir+"|"+a.z.lo.toPrecision(7)+"|"+a.z.hi.toPrecision(7)+"|"+a.stage,m,r:{dir:a.dir,name:a.name,entry:a.entry,sl:a.sl,tp1:a.t1,tp2:a.t2,tp1s:"",t:m[m.length-1].t,
+out.push({key:"S|"+sym+"|"+a.dir+"|"+a.z.lo.toPrecision(7)+"|"+a.z.hi.toPrecision(7)+"|"+a.stage,sym,from:m[m.length-1].t,m,r:{kind:"SCAN",dir:a.dir,name:a.name,entry:a.entry,sl:a.sl,tp1:a.t1,tp2:a.t2,tp1s:"",t:m[m.length-1].t,
 rr1:Math.abs(a.t1-a.entry)/rk,rr2:Math.abs(a.t2-a.entry)/rk,type:"Scanner · "+a.stage+" · "+a.z.kinds.join(" + ")+" ("+(a.rev?"reversal":"continuation")+")",
 sub:"M15 zone "+fx(a.z.lo)+" - "+fx(a.z.hi)+" · "+a.time,
 extra:(a.tg?"Trigger: "+a.tg.tf+" "+a.tg.type:"Armed, waiting for M1/M5 trigger")+" · POI "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}}});}
@@ -230,12 +265,12 @@ await Promise.all(Array.from({length:CONC},worker));
 console.log("scanned",ok,"of",syms.length,"symbols,",out.length,"candidate alerts"+(fatal?" (stopped early: "+fatal.message+")":""));
 return out;}
 
-async function sendAll(out){const todo=out.filter(x=>!state.sent[x.key]).sort((a,b)=>a.r.t-b.r.t);
+async function sendAll(out){const todo=out.filter(x=>!state.sent[x.key]&&!RS.sigs[x.key]).sort((a,b)=>a.r.t-b.r.t);
 console.log("new alerts:",todo.length);let n=0;
 for(const x of todo){let png=null;try{png=chartPNG(x.m,x.r);}catch(e){console.log("chart failed:",e.message);}
 if(DRY){console.log("---\n"+tgCaption(x.r).replace(/<[^>]+>/g,"")+"\n(chart: "+(png?png.length+" bytes":"none")+")");
 if(png&&process.env.OUT_DIR)fs.writeFileSync(process.env.OUT_DIR+"/alert-"+(++n)+".png",png);continue;}
-if(await tgSend(tgCaption(x.r),png))state.sent[x.key]=Date.now();
+if(await tgSend(tgCaption(x.r),png)){state.sent[x.key]=Date.now();record(x);}
 await sleep(1500);}}
 
 async function main(){
@@ -246,11 +281,13 @@ let ws=null;
 for(let a=0;a<ENDPOINTS.length*2&&!ws;a++){try{ws=await connect(ENDPOINTS[a%ENDPOINTS.length]);}catch(e){console.log("connect failed:",e.message);await sleep(2000);}}
 if(!ws){console.log("Could not connect to Deriv.");process.exit(1);}
 let out=[];try{out=await scanAll(ws);}catch(e){console.log("scan error:",e.message);}
+let done=[];try{done=await trackOpen(ws);}catch(e){console.log("track error:",e.message);}
 try{ws.close();}catch(e){}
 await sendAll(out);
-if(!DRY)saveState();
+if(!DRY)await report(done);
+if(!DRY){saveState();saveRes();}
 process.exit(0);}
 
 if(require.main===module){setTimeout(()=>{console.log("Run timed out.");process.exit(1);},7*60*1000).unref();
 main().catch(e=>{console.log("fatal:",e.message);process.exit(1);});}
-module.exports={scanAll,sendAll,chartPNG,tgCaption,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
+module.exports={judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
