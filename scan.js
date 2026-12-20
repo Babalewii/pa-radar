@@ -149,6 +149,9 @@ const TG_TOKEN=process.env.TG_TOKEN||"",TG_CHAT=process.env.TG_CHAT||"",DRY=!!pr
 const STAGES=(process.env.ALERT_STAGES||"TRIGGERED").split(",").map(s=>s.trim().toUpperCase());
 const TG_MAXAGE=3600,CONC=2,STATE_FILE=process.env.STATE_FILE||"state.json";
 const fx=x=>x.toFixed(x>1000?2:x>100?3:4);
+// Entry is a zone, not a point: nominal entry +/- ZONE x risk (default 0.25R each side).
+const ZONE=+(process.env.ENTRY_ZONE||.25);
+function ez(r){const k=ZONE*Math.abs(r.entry-r.sl);return{lo:r.entry-k,hi:r.entry+k};}
 const utc=t=>new Date(t*1000).toISOString().slice(5,16).replace("T"," ")+" UTC";
 const nm=s=>WATCH[s]?WATCH[s][0]:s;
 let state={sent:{}};try{state=JSON.parse(fs.readFileSync(STATE_FILE,"utf8"));if(!state.sent)state.sent={};}catch(e){}
@@ -157,11 +160,12 @@ function saveState(){const cut=Date.now()-2592e5;Object.keys(state.sent).forEach
 // ===== OUTCOME TRACKING =====
 // Every sent signal is saved to results.json. Each run, open signals are checked against M1 candles since entry.
 // Model: half closes at TP1, stop then moves to entry (breakeven), the other half runs to TP2.
+// Results are measured from the middle of the entry zone.
 // If one candle touches both the stop and a target, the stop counts first (conservative).
 const RES_FILE=process.env.RESULTS_FILE||"results.json",EXPIRE=48*3600;
 let RS={sigs:{}};try{RS=JSON.parse(fs.readFileSync(RES_FILE,"utf8"));if(!RS.sigs)RS.sigs={};}catch(e){}
 function saveRes(){fs.writeFileSync(RES_FILE,JSON.stringify(RS,null,1));}
-function record(x){RS.sigs[x.key]={key:x.key,sym:x.sym,name:x.r.name,dir:x.r.dir,kind:x.r.kind||"SCAN",type:x.r.type,entry:x.r.entry,sl:x.r.sl,tp1:x.r.tp1,tp2:x.r.tp2,from:x.from,sent:Math.floor(Date.now()/1000),status:"OPEN"};}
+function record(x){RS.sigs[x.key]={key:x.key,sym:x.sym,name:x.r.name,dir:x.r.dir,kind:x.r.kind||"SCAN",type:x.r.type,entry:x.r.entry,elo:ez(x.r).lo,ehi:ez(x.r).hi,sl:x.r.sl,tp1:x.r.tp1,tp2:x.r.tp2,from:x.from,sent:Math.floor(Date.now()/1000),status:"OPEN"};}
 function judge(s,cs,now){const d=s.dir,rk=Math.abs(s.entry-s.sl),rr1=Math.abs(s.tp1-s.entry)/rk,rr2=Math.abs(s.tp2-s.entry)/rk;
 const up=(k,p)=>d===1?k.h>=p:k.l<=p,dn=(k,p)=>d===1?k.l<=p:k.h>=p;let t1=0;
 for(const k of cs){if(k.t<s.from)continue;
@@ -214,19 +218,22 @@ const x0=x(ei),x1=W-R,ye=y(o.entry),d=o.dir;
 g.fillStyle="rgba(244,63,94,.25)";g.fillRect(x0,Math.min(ye,y(o.sl)),x1-x0,Math.abs(y(o.sl)-ye));
 g.fillStyle="rgba(16,185,129,.25)";g.fillRect(x0,Math.min(ye,y(o.tp2)),x1-x0,Math.abs(y(o.tp2)-ye));
 const ln=(p,col,dash)=>{g.strokeStyle=col;g.lineWidth=1.5;g.setLineDash(dash?[6,4]:[]);g.beginPath();g.moveTo(x0,y(p));g.lineTo(x1,y(p));g.stroke();g.setLineDash([]);};
-ln(o.entry,"#f1f5f9");ln(o.sl,"#f43f5e");ln(o.tp1,"#34d399",1);ln(o.tp2,"#10b981");
+const ZZ=ez(o);g.fillStyle="rgba(148,163,184,.30)";g.fillRect(x0,y(ZZ.hi),x1-x0,y(ZZ.lo)-y(ZZ.hi));
+ln(o.entry,"#f1f5f9",1);ln(o.sl,"#f43f5e");ln(o.tp1,"#34d399",1);ln(o.tp2,"#10b981");
 const rr=p=>(Math.abs(p-o.entry)/Math.abs(o.entry-o.sl)).toFixed(1);
 g.font="bold 14px sans-serif";g.textAlign="left";
 g.fillStyle="#d1fae5";g.fillText("TP2  "+rr(o.tp2)+"R",x0+8,y(o.tp2)+(d===1?14:-14));
 g.fillText("TP1  "+rr(o.tp1)+"R",x0+8,y(o.tp1)+(d===1?-12:12));
 g.fillStyle="#fecdd3";g.fillText("SL  -1R",x0+8,y(o.sl)+(d===1?-12:12));
+g.fillStyle="#e2e8f0";g.fillText("ENTRY ZONE",x0+8,y(d===1?ZZ.lo:ZZ.hi)+(d===1?14:-14));
 const pill=(p,col)=>{const yy=y(p);g.fillStyle=col;g.fillRect(W-R+2,yy-11,R-4,22);g.fillStyle="#fff";g.font="bold 13px sans-serif";g.textAlign="left";g.fillText(fx(p),W-R+8,yy);};
-pill(o.sl,"#e11d48");pill(o.tp2,"#059669");pill(o.tp1,"#10b981");pill(o.entry,"#475569");
+pill(o.sl,"#e11d48");pill(o.tp2,"#059669");pill(o.tp1,"#10b981");pill(ZZ.hi,"#475569");pill(ZZ.lo,"#475569");
 g.textAlign="left";g.font="bold 24px sans-serif";g.fillStyle=d===1?"#34d399":"#fb7185";g.fillText((d===1?"LONG  ":"SHORT  ")+o.name,L+8,26);
 g.font="14px sans-serif";g.fillStyle="#94a3b8";g.fillText(o.sub||"",L+8,50);
 g.font="12px sans-serif";g.fillStyle="#475569";g.fillText("Synthetic PA Radar",L+8,H-10);
 return cv.toBuffer("image/png");}
-function tgCaption(r){const d=r.dir===1;return(d?"🟢 <b>LONG":"🔴 <b>SHORT")+" · "+r.name+"</b>\n"+r.type+"\n\nEntry: <code>"+fx(r.entry)+"</code>\nSL: <code>"+fx(r.sl)+"</code>\nTP1: <code>"+fx(r.tp1)+"</code>"+(r.tp1s?" ("+r.tp1s+")":"")+"\nTP2: <code>"+fx(r.tp2)+"</code>\nR:R "+r.rr1.toFixed(1)+" / "+r.rr2.toFixed(1)+(r.extra?"\n"+r.extra:"")+"\n🕒 "+r.when;}
+function tgCaption(r){const d=r.dir===1,z=ez(r),w=d?z.hi:z.lo,rk=Math.abs(w-r.sl),w1=Math.abs(r.tp1-w)/rk,w2=Math.abs(r.tp2-w)/rk;
+return(d?"🟢 <b>LONG":"🔴 <b>SHORT")+" · "+r.name+"</b>\n"+r.type+"\n\nEntry zone: <code>"+fx(z.lo)+" – "+fx(z.hi)+"</code>\nSL: <code>"+fx(r.sl)+"</code>\nTP1: <code>"+fx(r.tp1)+"</code>"+(r.tp1s?" ("+r.tp1s+")":"")+"\nTP2: <code>"+fx(r.tp2)+"</code>\nR:R "+r.rr1.toFixed(1)+" / "+r.rr2.toFixed(1)+" (worst fill "+w1.toFixed(1)+" / "+w2.toFixed(1)+")\nSkip if price is already past <code>"+fx(w)+"</code>"+(r.extra?"\n"+r.extra:"")+"\n🕒 "+r.when;}
 
 async function tgApi(method,f,retry=1){try{const r=await fetch("https://api.telegram.org/bot"+TG_TOKEN+"/"+method,{method:"POST",body:f});
 if(r.ok)return true;const t=await r.text();console.log(method,"failed",r.status,t.slice(0,200));
