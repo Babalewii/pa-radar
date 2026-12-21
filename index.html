@@ -31,7 +31,7 @@ select{background:#1e293b;color:#f1f5f9;border:0;border-radius:10px;padding:8px;
 <div id="p-Scanner"><div class="chips" id="stg"></div><div class="chips" id="cats"></div><div id="list"></div><div id="empty" hidden>No setups right now.</div></div>
 <div id="p-Daily" hidden><div class="meta" id="dclock"></div><div class="chips" id="dstg"></div><div id="dlist"></div><div id="dempty" hidden style="text-align:center;color:#64748b;margin-top:40px">No daily setups right now.</div></div>
 <div id="p-Chart" hidden><select id="sym"></select><div class="chips" id="ctf"></div><div class="chips" id="lay"></div><div id="chart"></div><div class="meta" id="cinfo"></div></div>
-<div id="p-Backtest" hidden><select id="bsym"></select><button class="chip on" id="run">Run backtest</button><div id="bout"></div></div>
+<div id="p-Backtest" hidden><select id="bsym"></select><button class="chip on" id="run">Run backtest</button> <button class="chip on" id="run2">Daily backtest: old vs new rules</button><div id="bout"></div></div><div id="p-Stats" hidden></div>
 <div class="foot"><button class="cp" id="tgtest">Send test alert to Telegram</button><br><br>Not financial advice. Trading is risky.</div></div>
 <script>
 const V="Volatility",BC="Boom/Crash",SJ="Step/Jump",SY="Other Synth",FX="Forex",MET="Metals",EN="Energy",IDX="Indices",CRY="Crypto";
@@ -46,7 +46,7 @@ const REAL={frxEURUSD:["EUR/USD",FX],frxGBPUSD:["GBP/USD",FX],frxUSDJPY:["USD/JP
 frxXAUUSD:["Gold XAU/USD",MET],frxBROUSD:["Brent Oil",EN],frxWTIUSD:["WTI Crude",EN],OTC_NDX:["Nasdaq 100",IDX],OTC_DJI:["US 30",IDX],OTC_SPC:["S&P 500",IDX],cryBTCUSD:["BTC/USD",CRY]};
 Object.assign(WATCH,REAL);
 const OPEN={};let lastDisc=0;
-const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:20,H4:100,H1:180,M15:400,M5:120,M1:120};
+const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:180,M15:400,M5:120,M1:120};
 
 // ===== ENGINE (closed candles only; c={o,h,l,c,t}) =====
 function swings(c,k){const S=[];for(let i=k;i<c.length-k;i++){let H=1,L=1;for(let j=i-k;j<=i+k;j++){if(j===i)continue;if(c[j].h>=c[i].h)H=0;if(c[j].l<=c[i].l)L=0;}
@@ -57,6 +57,11 @@ if(sh&&c[i].c>sh.p){evs.push({type:tr===-1?"CHOCH":"BOS",dir:1,i,lvl:sh.p});tr=1
 else if(sl&&c[i].c<sl.p){evs.push({type:tr===1?"CHOCH":"BOS",dir:-1,i,lvl:sl.p});tr=-1;sl=null;}}
 return{tr,evs,S};}
 const ar=c=>{const x=c.slice(-50);return x.reduce((s,q)=>s+q.h-q.l,0)/x.length;};
+// ===== RULES (tune here). CFG_OLD = the previous rules, used only by the daily backtest for comparison =====
+const CFG={biasGate:1,slAtr:.5,minRR2:2,maxRiskAtr:6,expirySec:86400,cooldownSec:14400,sameDirLoss:1,autoOffN:6,autoOffR:-3,regMaxAge:1200,legacy:0};
+const CFG_OLD={...CFG,legacy:1};
+const atr=(c,n=14)=>{const x=c.slice(-n-1);let t=0;for(let i=1;i<x.length;i++){const q=x[i],p=x[i-1];t+=Math.max(q.h-q.l,Math.abs(q.h-p.c),Math.abs(q.l-p.c));}return t/((x.length-1)||1);};
+const sessOf=t=>{const h=new Date(t*1000).getUTCHours();return h<4?"Asia / early manipulation":h<7?"Asia":h<10?"London":h<16?"New York":"Late";};
 function zonesOf(c,st,levels=[]){const Z=[],a=ar(c),n=c.length;
 const push=(dir,lo,hi,kind,s0)=>{if(hi-lo>4*a||hi<=lo)return;let t=0;
 for(let j=Math.max(0,s0);j<n;j++){if(dir===1?c[j].c<lo:c[j].c>hi)return;if(c[j].l<=hi&&c[j].h>=lo)t++;}
@@ -118,7 +123,7 @@ if(w)out.push({p:w.l,dir:1,kind:"PWL"},{p:w.h,dir:-1,kind:"PWH"});return out;}
 // Levels come from closed D1 candles (00:00 UTC). Setups come from closed M15 candles of the current UTC day.
 // Bearish setups reuse the bullish logic on a price-inverted copy of the candles (no duplicated code).
 const D0=()=>Math.floor(Date.now()/864e5)*86400;
-function dayLevels(d1,day0){const cl=d1.filter(k=>k.t<day0);if(cl.length<2)return null;
+function dayLevels(d1,day0,cfg){cfg=cfg||CFG;const cl=d1.filter(k=>k.t<day0);if(cl.length<2)return null;
 const Y=cl[cl.length-1],Y2=cl[cl.length-2],td=d1.find(k=>k.t===day0);let bias="NEUTRAL",why="No clear daily signal",inside=false;
 const swL=Y.l<Y2.l&&Y.c>Y2.l,swH=Y.h>Y2.h&&Y.c<Y2.h;
 if(Y.h<=Y2.h&&Y.l>=Y2.l){inside=true;why="Inside bar (mother = day before)";}
@@ -126,38 +131,80 @@ else if(swL&&!swH){bias="BULLISH";why="Swept prior low, rejected";}
 else if(swH&&!swL){bias="BEARISH";why="Swept prior high, rejected";}
 else if(Y.c>Y2.h){bias="BULLISH";why="Closed above prior high";}
 else if(Y.c<Y2.l){bias="BEARISH";why="Closed below prior low";}
+else if(!cfg.legacy){const S=swings(cl,1),H=S.filter(q=>q.t==="H").slice(-2),L=S.filter(q=>q.t==="L").slice(-2);
+if(H.length===2&&L.length===2){if(H[1].p>H[0].p&&L[1].p>L[0].p){bias="BULLISH";why="HH/HL daily structure";}else if(H[1].p<H[0].p&&L[1].p<L[0].p){bias="BEARISH";why="LH/LL daily structure";}}}
 return{pdh:Y.h,pdl:Y.l,pdm:(Y.h+Y.l)/2,R:Y.h-Y.l,bias,why,inside,mother:inside?Y2:null,dopen:td?td.o:null};}
 // TP1 = nearest of Daily Open / PDM that is >=1R away (else 1.5R). TP2 = opposite extreme (else 2.5R).
 function tps(e,r,c1,t2){const k=c1.filter(x=>x[0]!=null&&x[0]-e>=r).sort((x,y)=>x[0]-y[0])[0]||[e+1.5*r,"1.5R"];
 const t1=k[0];return[t1,k[1],t2!=null&&t2-t1>=.5*r?t2:e+Math.max(2.5*r,t1-e+r)];}
 // Bullish-orientation scan: (1) PDL sweep + reclaim + BOS + pin/engulf, (2) daily wick fill continuation
-function scanBull(c,i0,lv,withBias){const n=c.length,st=structure(c,2),a=ar(c),buf=.15*a,P=c[n-1].c,out=[];
+function scanBull(c,i0,lv,withBias,cfg){cfg=cfg||CFG;const n=c.length,st=structure(c,2),a=ar(c),P=c[n-1].c,out=[];
 const bos=st.evs.filter(e=>e.dir===1&&e.i>=i0);
 const patFrom=f=>{for(let i=n-1;i>=f;i--)if(pat(c.slice(0,i+1),1))return i;return -1;};
 const mk=(kind,f,lo)=>{const b=bos.filter(e=>e.i>f).pop(),pi=patFrom(f);if(!b||pi<0)return;
-const ci=Math.max(b.i,pi);if(n-1-ci>6)return;const e=c[ci].c,sl=lo-buf,r=e-sl;if(r<=0||P<=sl)return;
+const ci=Math.max(b.i,pi);if(n-1-ci>6)return;const av=atr(c.slice(0,ci+1)),e=c[ci].c,sl=lo-(cfg.legacy?.15*a:cfg.slAtr*av),r=e-sl;if(r<=0||P<=sl)return;
+if(!cfg.legacy&&kind==="SWEEP"&&e<=lv.pdl)return;
 const q=tps(e,r,[[lv.dopen,"DO"],[lv.pdm,"PDM"]],lv.pdh);
+if(!cfg.legacy&&((q[2]-e)/r<cfg.minRR2||r>cfg.maxRiskAtr*av))return;
 out.push({kind,entry:e,sl,tp1:q[0],tp1s:q[1],tp2:q[2],t:c[ci].t,ts:c[f].t});};
 let f=-1,lo=1e18;for(let i=i0;i<n;i++)if(c[i].l<lv.pdl){if(f<0)f=i;lo=Math.min(lo,c[i].l);}
-if(f>=0){if(P>lv.pdl)mk("SWEEP",f,lo);}
+if(f>=0){if(P>lv.pdl&&(cfg.legacy||!cfg.biasGate||withBias))mk("SWEEP",f,lo);}
 else if(withBias&&lv.dopen!=null){let d=i0,lw=1e18;for(let i=i0;i<n;i++)if(c[i].l<lw){lw=c[i].l;d=i;}
 if(lw<lv.dopen&&lw<=lv.pdm)mk("WICK",d,lw);}
 return out;}
-function daily(d1,m15){const day0=D0(),lv=dayLevels(d1,day0);if(!lv)return null;
+function daily(d1,m15,day0,cfg){cfg=cfg||CFG;day0=day0||D0();const lv=dayLevels(d1,day0,cfg);if(!lv)return null;
 const f0=m15.find(k=>k.t>=day0);if(lv.dopen==null&&f0)lv.dopen=f0.o;
 const c=m15.slice(0,-1),i0=c.findIndex(k=>k.t>=day0),res={lv,sigs:[]};if(i0<0||c.length<30)return res;
-const buf=.15*ar(c),sigs=[];
-scanBull(c,i0,lv,lv.bias==="BULLISH").forEach(x=>sigs.push({...x,dir:1}));
+const buf=cfg.legacy?.15*ar(c):cfg.slAtr*atr(c),sigs=[];
+scanBull(c,i0,lv,lv.bias==="BULLISH",cfg).forEach(x=>sigs.push({...x,dir:1}));
 const mc=c.map(k=>({o:-k.o,h:-k.l,l:-k.h,c:-k.c,t:k.t})),ml={pdh:-lv.pdl,pdl:-lv.pdh,pdm:-lv.pdm,R:lv.R,dopen:lv.dopen==null?null:-lv.dopen};
-scanBull(mc,i0,ml,lv.bias==="BEARISH").forEach(x=>sigs.push({...x,dir:-1,entry:-x.entry,sl:-x.sl,tp1:-x.tp1,tp2:-x.tp2}));
+scanBull(mc,i0,ml,lv.bias==="BEARISH",cfg).forEach(x=>sigs.push({...x,dir:-1,entry:-x.entry,sl:-x.sl,tp1:-x.tp1,tp2:-x.tp2}));
 if(lv.inside){const M=lv.mother,mid=(M.h+M.l)/2,n=c.length,P=c[n-1].c;
 for(let i=i0;i<n;i++){const k=c[i],d=k.c>M.h?1:k.c<M.l?-1:0;if(!d)continue;
 if(n-1-i<=6&&(d===1?P>M.h:P<M.l)){const e=k.c,sl=mid-d*buf,r=(e-sl)*d;
-if(r>0)sigs.push({kind:"INSIDE",dir:d,entry:e,sl,tp1:e+d*1.5*r,tp1s:"1.5R",tp2:e+d*Math.max(2.5*r,M.h-M.l),t:k.t,ts:k.t});}
+if(r>0&&(cfg.legacy||r<=cfg.maxRiskAtr*atr(c)))sigs.push({kind:"INSIDE",dir:d,entry:e,sl,tp1:e+d*1.5*r,tp1s:"1.5R",tp2:e+d*Math.max(2.5*r,M.h-M.l),t:k.t,ts:k.t});}
 break;}}
 sigs.forEach(x=>{x.type=x.kind==="SWEEP"?(x.dir===1?"PDL Sweep + 15M Bullish BOS":"PDH Sweep + 15M Bearish BOS"):x.kind==="WICK"?"Daily Wick Fill + 15M "+(x.dir===1?"Bullish":"Bearish")+" BOS":"Inside Bar Breakout ("+(x.dir===1?"long":"short")+")";
-x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);});
+x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);});
 res.sigs=sigs.sort((a,b)=>b.t-a.t);return res;}
+
+// ===== SIGNAL TRACKER: dedupe, one management rule, expiry, per-setup mute =====
+// Rule everywhere: SL checked first if both hit in one candle. TP1 = bank 50% and move SL to entry. Then TP2 = win, entry = BE. Still open after 24h = EXPIRED at market.
+const trkKey=(sym,x)=>"D|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t;
+function resolveSig(s,c,cfg){cfg=cfg||CFG;const risk=Math.abs(s.entry-s.sl),d=s.dir,et=s.t+900;let st=0,tp1At=null;
+for(const q of c){if(q.t<et)continue;const end=q.t+900;
+if(st===0){const sl=d===1?q.l<=s.sl:q.h>=s.sl,tp=d===1?q.h>=s.tp1:q.l<=s.tp1;
+if(sl)return{status:"LOSS",r:-1,closed:end};
+if(tp){st=1;tp1At=end;if(d===1?q.h>=s.tp2:q.l<=s.tp2)return{status:"WIN",r:.5*s.rr1+.5*s.rr2,tp1At,closed:end};}}
+else{const be=d===1?q.l<=s.entry:q.h>=s.entry,t2=d===1?q.h>=s.tp2:q.l<=s.tp2;
+if(be)return{status:"BE",r:.5*s.rr1,tp1At,closed:end};
+if(t2)return{status:"WIN",r:.5*s.rr1+.5*s.rr2,tp1At,closed:end};}
+if(end-et>=cfg.expirySec){const m=(q.c-s.entry)*d/risk;return{status:"EXPIRED",r:st?.5*s.rr1+.5*m:m,tp1At,closed:end};}}
+return{status:st?"TP1":"OPEN",tp1At};}
+const REJ={},REJK={};
+function muted(T,sym,kind,now,cfg){let n=0,sum=0;for(const k in T){const s=T[k];if(s.sym!==sym||s.kind!==kind||s.closed==null||s.r==null||s.closed>now||now-s.closed>2592e3)continue;n++;sum+=s.r;}return n>=cfg.autoOffN&&sum<cfg.autoOffR;}
+function gateSig(T,sym,x,now,day0,cfg){if(cfg.legacy)return"";
+for(const k in T){const s=T[k];if(s.sym!==sym)continue;
+if(s.closed==null||s.closed>now)return"already active";
+if(now-s.closed<cfg.cooldownSec)return"cooldown";
+if(cfg.sameDirLoss&&s.dir===x.dir&&s.status==="LOSS"&&s.closed>=day0)return"same side lost today";}
+return muted(T,sym,x.kind,now,cfg)?"muted setup":"";}
+let TRK={};try{TRK=JSON.parse(localStorage.getItem("pa-trk2")||"{}");}catch(e){}
+function trkSave(){const cut=Date.now()/1000-30*86400;for(const k in TRK)if(TRK[k].closed&&TRK[k].closed<cut)delete TRK[k];try{localStorage.setItem("pa-trk2",JSON.stringify(TRK));}catch(e){}}
+function trkNotify(s){if(!TG_ON||Date.now()/1000-(s.closed||s.tp1At||0)>3600)return;
+const m={TP1:"✅ TP1 hit · take 50%, move SL to entry",WIN:"🏆 TP2 hit",BE:"⚪ Stopped at breakeven (TP1 banked)",LOSS:"🔴 Stop loss hit",EXPIRED:"⏱ Expired after 24h, close at market"}[s.status];
+if(m)tgEnqueue(()=>tgSend("<b>"+nm(s.sym)+"</b> "+(s.dir===1?"LONG":"SHORT")+"\n"+m+(s.r!=null?"\nResult: "+s.r.toFixed(2)+"R":"")));}
+function trkUpdate(sym,m){const c=m.slice(0,-1);let ch=0;
+for(const k in TRK){const s=TRK[k];if(s.sym!==sym||s.closed!=null)continue;const r=resolveSig(s,c);
+if(r.status!==s.status||r.tp1At!==s.tp1At){Object.assign(s,r);ch=1;trkNotify(s);}}
+if(ch){trkSave();if(tab==="Stats")drawS();}}
+function gateSigs(sym,sigs){const out=[],now=Date.now()/1000,day0=D0();
+for(const x of sigs){const k=trkKey(sym,x);if(TRK[k]){out.push(x);continue;}
+if(now-(x.t+900)>CFG.regMaxAge)continue;
+const why=gateSig(TRK,sym,x,now,day0,CFG);if(why){if(!REJK[k]){REJK[k]=1;REJ[why]=(REJ[why]||0)+1;}continue;}
+TRK[k]={key:k,sym,name:nm(sym),dir:x.dir,kind:x.kind,type:x.type,entry:x.entry,sl:x.sl,tp1:x.tp1,tp2:x.tp2,rr1:x.rr1,rr2:x.rr2,t:x.t,sent:Math.floor(now),sess:x.sess,status:"OPEN"};
+out.push(x);trkSave();}
+return out;}
 
 // ===== DATA =====
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let rid=0;
@@ -229,7 +276,7 @@ function tgCaption(r){const d=r.dir===1;return(d?"🟢 <b>LONG":"🔴 <b>SHORT")
 function tgAlert(r,m){tgEnqueue(async()=>{let b=null;try{b=await chartPNG(m,r);}catch(e){console.log("chart",e);}await tgSend(tgCaption(r),b);});}
 function tgDaily(sym,dd,m){if(!TG_ON)return;const now=Date.now()/1000;
 dd.sigs.forEach(x=>{if(now-(x.t+900)>TG_MAXAGE)return;if(!tgNew("D|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t))return;
-tgAlert({...x,name:nm(sym),sub:"M15 · "+x.type+" · "+utc(x.t+900),when:utc(x.t+900),extra:"Daily bias: "+dd.lv.bias,
+tgAlert({...x,name:nm(sym),sub:"M15 · "+x.type+" · "+utc(x.t+900),when:utc(x.t+900),extra:"Daily bias: "+dd.lv.bias+" ("+dd.lv.why+") · "+x.sess+"\nManage: 50% at TP1, then SL to entry",
 lines:[{p:dd.lv.pdh,l:"PDH",c:"#f59e0b"},{p:dd.lv.pdl,l:"PDL",c:"#38bdf8"}]},m);});}
 function tgScan(sym,a,m){if(!TG_ON||a.stage!=="TRIGGERED")return;
 if(!tgNew("S|"+sym+"|"+a.dir+"|"+a.z.lo.toPrecision(7)+"|"+a.z.hi.toPrecision(7)))return;
@@ -251,7 +298,7 @@ if(Date.now()-s.t>SLOW||s.day!==D0()){s.h4=await getC(ws,sym,"H4");await sleep(D
 try{s.d1=await getC(ws,sym,"D1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 try{s.w1=await getC(ws,sym,"W1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);s.day=D0();s.t=Date.now();}
 const m=await getC(ws,sym,"M15");await sleep(DELAY);const a=analyze(s,m);
-let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){}if(dd){dsig[sym]=dd;noteSigs(sym,dd);tgDaily(sym,dd,m);}else delete dsig[sym];
+let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){}try{trkUpdate(sym,m);}catch(e){}if(dd){try{dd.sigs=gateSigs(sym,dd.sigs);}catch(e){}dsig[sym]=dd;noteSigs(sym,dd);tgDaily(sym,dd,m);}else delete dsig[sym];
 if(!a)delete signals[sym];else{if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir,m[m.length-2].t);if(tg){a.stage="TRIGGERED";a.tg=tg;a.sc+=3;}}
 a.name=WATCH[sym][0];a.cat=WATCH[sym][1];a.time=new Date().toISOString().slice(11,16)+" UTC";signals[sym]=a;tgScan(sym,a,m);}
 ok++;draw();drawD();setStatus("Scanning "+WATCH[sym][0]);}
@@ -264,13 +311,13 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)wake()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 // ===== UI =====
 const signals={},store={},dsig={};let WS=null,stg="ALL",cat="ALL",tab="Scanner",ctf="M15",csym="R_75",lastScan="";
-const LAY={Zones:true,Swings:true,Structure:true,Fib:true,Daily:true,Setup:true},TABS=["Scanner","Daily","Chart","Backtest"];
+const LAY={Zones:true,Swings:true,Structure:true,Fib:true,Daily:true,Setup:true},TABS=["Scanner","Daily","Chart","Backtest","Stats"];
 const $=id=>document.getElementById(id),setStatus=t=>{$("status").textContent=t+(lastScan?" | "+lastScan:"");};
 const fx=x=>x.toFixed(x>1000?2:x>100?3:4),RK={TRIGGERED:0,ARMED:1,WATCHING:2};
 function chips(el,items,on,click){el.innerHTML="";items.forEach(v=>{const b=document.createElement("button");b.className="chip"+(on(v)?" on":"");b.textContent=v;b.onclick=()=>click(v);el.appendChild(b);});}
 function render(){chips($("tabs"),TABS,v=>tab===v,v=>{tab=v;render();if(v==="Chart")loadChart();});TABS.forEach(t=>$("p-"+t).hidden=tab!==t);
 if(tab==="Chart"){chips($("ctf"),["M1","M5","M15","H1","H4"],v=>ctf===v,v=>{ctf=v;render();loadChart();});chips($("lay"),Object.keys(LAY),v=>LAY[v],v=>{LAY[v]=!LAY[v];render();loadChart();});}
-draw();drawD();}
+draw();drawD();drawS();}
 function openChart(s){csym=s;tab="Chart";render();loadChart();}
 function draw(){if(tab!=="Scanner")return;chips($("stg"),["ALL","TRIGGERED","ARMED","WATCHING"],v=>stg===v,v=>{stg=v;draw();});chips($("cats"),["ALL",...CATORD.filter(c=>Object.values(WATCH).some(w=>w[1]===c))],v=>cat===v,v=>{cat=v;draw();});
 const rows=Object.entries(signals).map(([sym,s])=>({sym,...s})).filter(s=>(stg==="ALL"||s.stage===stg)&&(cat==="ALL"||s.cat===cat)).sort((a,b)=>RK[a.stage]-RK[b.stage]||b.sc-a.sc);
@@ -288,11 +335,11 @@ try{dlog=JSON.parse(localStorage.getItem("pa-dlog")||"[]");dlog.forEach(x=>dseen
 function noteSigs(sym,dd){let ch=0;dd.sigs.forEach(x=>{const k=sym+"|"+x.kind+"|"+x.dir+"|"+x.t;if(dseen[k])return;dseen[k]=1;ch=1;dlog.unshift({k,sym,name:nm(sym),...x});});
 if(ch){dlog=dlog.slice(0,60);try{localStorage.setItem("pa-dlog",JSON.stringify(dlog));}catch(e){}}}
 const utc=t=>new Date(t*1000).toISOString().slice(5,16).replace("T"," ")+" UTC";
-function sigCard(r){const i=CP.push((r.dir===1?"BUY ":"SELL ")+r.name+"\nSetup: "+r.type+"\nEntry: "+fx(r.entry)+"\nSL: "+fx(r.sl)+"\nTP1: "+fx(r.tp1)+"\nTP2: "+fx(r.tp2))-1;
+function sigCard(r){const T=TRK[trkKey(r.sym,r)],st=T?" · "+T.status+(T.r!=null?" "+T.r.toFixed(2)+"R":""):"";const i=CP.push((r.dir===1?"BUY ":"SELL ")+r.name+"\nSetup: "+r.type+"\nEntry: "+fx(r.entry)+"\nSL: "+fx(r.sl)+"\nTP1: "+fx(r.tp1)+"\nTP2: "+fx(r.tp2))-1;
 return`<div class="card" onclick="openChart('${r.sym}')"><div class="row"><div><span class="name">${r.name}</span><span class="tag t-${r.kind==="SWEEP"?"REV":"CON"}">${r.kind==="SWEEP"?"REVERSAL":r.kind==="WICK"?"CONTINUATION":"BREAKOUT"}</span></div><span class="badge ${r.dir===1?"buy":"sell"}">${r.dir===1?"BUY":"SELL"}</span></div>
 <div class="pat">${r.type}</div>
 <div class="lv"><div>Entry<b>${fx(r.entry)}</b></div><div>SL<b>${fx(r.sl)}</b></div><div>TP1 (${r.tp1s})<b>${fx(r.tp1)}</b></div><div>TP2<b>${fx(r.tp2)}</b></div></div>
-<div class="meta"><span>R:R ${r.rr1.toFixed(1)} / ${r.rr2.toFixed(1)} · ${utc(r.t+900)}</span><button class="cp" onclick="cp(event,${i})">Copy</button></div></div>`;}
+<div class="meta"><span>R:R ${r.rr1.toFixed(1)} / ${r.rr2.toFixed(1)} · ${utc(r.t+900)}${r.sess?" · "+r.sess:""}${st}</span><button class="cp" onclick="cp(event,${i})">Copy</button></div></div>`;}
 function biasCard(sym,d){const v=d.lv,b=v.bias;return`<div class="card" onclick="openChart('${sym}')"><div class="row"><div><span class="name">${nm(sym)}</span><span class="tag">${v.why}</span></div><span class="badge ${b==="BULLISH"?"buy":b==="BEARISH"?"sell":"neu"}">${v.inside?"INSIDE BAR":b}</span></div>
 <div class="lv"><div>PDH<b>${fx(v.pdh)}</b></div><div>PDL<b>${fx(v.pdl)}</b></div><div>PDM<b>${fx(v.pdm)}</b></div><div>D.Open<b>${v.dopen!=null?fx(v.dopen):"-"}</b></div></div></div>`;}
 function drawD(){if(tab!=="Daily")return;chips($("dstg"),["SETUPS","BIAS","LOG"],v=>dst===v,v=>{dst=v;drawD();});CP.length=0;let h="",n=0;
@@ -357,7 +404,48 @@ out.innerHTML=`<div class="lv"><div>Trades<b>${s.n}</b></div><div>Win rate<b>${s
 <svg viewBox="0 0 ${W} ${H}" style="width:100%;margin-top:8px;background:#0f172a;border-radius:10px"><polyline fill="none" stroke="#38bdf8" stroke-width="1.5" points="${pl}"/></svg>
 <table><tr><th>Setup</th><th>N</th><th>Win</th><th>Avg R</th></tr>${rows}</table>
 <div class="foot">Replays about 30 days of M15 history. Entry when price is inside a zone on the correct H1 side (no M1/M5 trigger). TP1 vs SL, SL wins if both hit in one candle, one trade at a time per symbol. Past results do not predict future results.</div>`;}
-$("run").onclick=runBT;
+function copyText(t,b){const ok=()=>{const o=b.textContent;b.textContent="Copied";setTimeout(()=>{b.textContent=o},1200);};
+const fb=()=>{const x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{document.execCommand("copy");ok();}catch(_){}x.remove();};
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fb);else fb();}
+function exportTrk(b){copyText(JSON.stringify({sigs:TRK},null,1),b);}
+function clearTrk(){if(!confirm("Clear all tracked signals and stats?"))return;TRK={};for(const k in REJ)delete REJ[k];trkSave();drawS();}
+function drawS(){if(tab!=="Stats")return;
+const all=Object.values(TRK),done=all.filter(x=>x.closed!=null&&x.r!=null),act=all.filter(x=>x.closed==null),s=stats(done),now=Date.now()/1000;
+const grp=f=>{const g={};done.forEach(x=>(g[f(x)]=g[f(x)]||[]).push(x));return Object.entries(g).map(([k,v])=>({k,...stats(v)})).sort((a,b)=>a.net-b.net);};
+const tr=q=>`<tr><td>${q.k}</td><td>${q.n}</td><td>${q.win.toFixed(0)}%</td><td>${q.net.toFixed(1)}R</td></tr>`;
+const mu=[...new Set(done.map(x=>x.sym+"|"+x.kind))].filter(k=>{const p=k.split("|");return muted(TRK,p[0],p[1],now,CFG);}).map(k=>nm(k.split("|")[0])+" "+k.split("|")[1]);
+const rj=Object.entries(REJ);
+$("p-Stats").innerHTML=`<div class="lv"><div>Closed<b>${s.n}</b></div><div>In profit<b>${s.win.toFixed(0)}%</b></div><div>Net R<b>${s.net.toFixed(1)}</b></div><div>Open<b>${act.length}</b></div></div>
+<div class="lv"><div>Avg R<b>${s.avg.toFixed(2)}</b></div><div>Profit factor<b>${s.pf.toFixed(2)}</b></div><div>Max DD<b>${s.dd.toFixed(1)}R</b></div><div>Blocked<b>${rj.reduce((a,b)=>a+b[1],0)}</b></div></div>
+<div class="meta"><span>Blocked: ${rj.map(q=>q[0]+" "+q[1]).join(" · ")||"none"}</span></div>
+<div class="meta"><span>Muted setups: ${mu.join(", ")||"none"}</span></div>
+<table><tr><th>Setup</th><th>N</th><th>Win</th><th>Net</th></tr>${grp(x=>x.kind).map(tr).join("")}</table>
+<table><tr><th>Symbol</th><th>N</th><th>Win</th><th>Net</th></tr>${grp(x=>nm(x.sym)).map(tr).join("")}</table>
+<div class="foot"><button class="cp" onclick="exportTrk(this)">Copy results JSON</button> <button class="cp" onclick="clearTrk()">Clear history</button><br><br>Every signal sent is tracked from its entry candle: 50% off at TP1, then stop to entry, then TP2. Open for 24h with no result = closed at market. Totals use closed signals only.</div>`;}
+// Replays the daily engine bar by bar on about 50 days of M15 + D1 history, with the old rules and the new rules side by side.
+async function runDBT(){const out=$("bout"),all=$("bsym").value==="ALL",syms=all?Object.keys(WATCH):[$("bsym").value],R={old:[],neu:[]};
+if(!WS){out.textContent="Not connected yet.";return;}
+for(const sym of syms){let m,d1;try{out.textContent="Loading "+WATCH[sym][0]+"...";m=await getC(WS,sym,"M15",5000);await sleep(DELAY);d1=await getC(WS,sym,"D1",200);await sleep(DELAY);}catch(e){continue;}
+for(const[tag,cfg]of[["old",CFG_OLD],["neu",CFG]]){const TT={};let ws=0,cd=-1,dh=null;
+for(let i=0;i<m.length-1;i++){if(i%60===0){out.textContent="Replaying "+WATCH[sym][0]+" ("+(tag==="old"?"old":"new")+" rules) "+R.old.length+" old / "+R.neu.length+" new trades";await sleep(0);}
+const bar=m[i],day0=bar.t-bar.t%86400;while(m[ws].t<day0-259200)ws++;if(i-ws<40)continue;
+if(day0!==cd){cd=day0;dh=d1.filter(k=>k.t<=day0);}
+let dd=null;try{dd=daily(dh,m.slice(ws,i+2),day0,cfg);}catch(e){}if(!dd)continue;
+for(const x of dd.sigs){if(x.t!==bar.t)continue;const k=trkKey(sym,x);if(TT[k])continue;
+if(gateSig(TT,sym,x,bar.t+900,day0,cfg))continue;
+const res=resolveSig({...x,sym},m.slice(i+1,i+112),cfg);
+TT[k]={...x,sym,...res};if(res.closed!=null)R[tag].push({t:x.t,r:res.r,kind:x.kind,sym});}}}}
+if(!R.old.length&&!R.neu.length){out.textContent="No signals found in the history.";return;}
+R.old.sort((a,b)=>a.t-b.t);R.neu.sort((a,b)=>a.t-b.t);const so=stats(R.old),sn=stats(R.neu),W=300,H=90,ap=[...so.pts,...sn.pts],mn=Math.min(...ap),rg=(Math.max(...ap)-mn)||1;
+const pl=p=>p.map((v,i)=>(i/(p.length-1||1)*W).toFixed(1)+","+(H-(v-mn)/rg*H).toFixed(1)).join(" ");
+const row=(l,a,b)=>`<tr><td>${l}</td><td>${a}</td><td>${b}</td></tr>`,grp=(T,f)=>{const g={};T.forEach(x=>(g[f(x)]=g[f(x)]||[]).push(x));return Object.entries(g).sort((a,b)=>b[1].length-a[1].length).slice(0,12).map(([k,v])=>{const q=stats(v);return`<tr><td>${k}</td><td>${q.n}</td><td>${q.win.toFixed(0)}%</td><td>${q.net.toFixed(1)}R</td></tr>`;}).join("");};
+out.innerHTML=`<table><tr><th></th><th>Old rules</th><th>New rules</th></tr>${row("Signals",so.n,sn.n)}${row("In profit",so.win.toFixed(0)+"%",sn.win.toFixed(0)+"%")}${row("Avg R",so.avg.toFixed(2),sn.avg.toFixed(2))}${row("Profit factor",so.pf.toFixed(2),sn.pf.toFixed(2))}${row("Net R",so.net.toFixed(1),sn.net.toFixed(1))}${row("Max DD",so.dd.toFixed(1)+"R",sn.dd.toFixed(1)+"R")}</table>
+<svg viewBox="0 0 ${W} ${H}" style="width:100%;margin-top:8px;background:#0f172a;border-radius:10px"><polyline fill="none" stroke="#64748b" stroke-width="1.5" points="${pl(so.pts)}"/><polyline fill="none" stroke="#38bdf8" stroke-width="1.5" points="${pl(sn.pts)}"/></svg>
+<div class="meta"><span style="color:#64748b">grey = old rules</span><span style="color:#38bdf8">blue = new rules</span></div>
+<table><tr><th>New: setup</th><th>N</th><th>Win</th><th>Net</th></tr>${grp(R.neu,x=>x.kind)}</table>
+<table><tr><th>New: symbol</th><th>N</th><th>Win</th><th>Net</th></tr>${grp(R.neu,x=>nm(x.sym))}</table>
+<div class="foot">Old rules = every signal the old radar would have sent, no dedupe, no bias gate on sweeps, no R:R or stop filters. New rules = bias gate, reclaim, ATR(14) stop, R:R to TP2 at least ${CFG.minRR2}, max stop ${CFG.maxRiskAtr} ATR, one active signal per symbol, ${CFG.cooldownSec/3600}h cooldown, mute after bad runs. Both use the same management: 50% at TP1, stop to entry, TP2, 24h expiry, SL wins ties. About 50 days of history. Past results do not predict future results.</div>`;}
+$("run").onclick=runBT;$("run2").onclick=runDBT;
 function fillOpts(){const o=Object.keys(WATCH).map(s=>`<option value="${s}">${WATCH[s][0]}</option>`).join(""),bv=$("bsym").value;
 $("sym").innerHTML=o;$("bsym").innerHTML='<option value="ALL">All symbols (slow)</option>'+o;$("sym").value=csym;if(bv&&($("bsym").querySelector('option[value="'+bv+'"]')))$("bsym").value=bv;}
 fillOpts();$("sym").onchange=e=>{csym=e.target.value;loadChart();};
