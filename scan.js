@@ -17,7 +17,7 @@ const REAL={frxEURUSD:["EUR/USD",FX],frxGBPUSD:["GBP/USD",FX],frxUSDJPY:["USD/JP
 frxXAUUSD:["Gold XAU/USD",MET],frxBROUSD:["Brent Oil",EN],frxWTIUSD:["WTI Crude",EN],OTC_NDX:["Nasdaq 100",IDX],OTC_DJI:["US 30",IDX],OTC_SPC:["S&P 500",IDX],cryBTCUSD:["BTC/USD",CRY]};
 Object.assign(WATCH,REAL);
 const OPEN={};let lastDisc=0;
-const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:20,H4:100,H1:180,M15:400,M5:120,M1:120};
+const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:180,M15:400,M5:120,M1:120};
 
 // ===== ENGINE (closed candles only; c={o,h,l,c,t}) =====
 function swings(c,k){const S=[];for(let i=k;i<c.length-k;i++){let H=1,L=1;for(let j=i-k;j<=i+k;j++){if(j===i)continue;if(c[j].h>=c[i].h)H=0;if(c[j].l<=c[i].l)L=0;}
@@ -88,8 +88,12 @@ if(w)out.push({p:w.l,dir:1,kind:"PWL"},{p:w.h,dir:-1,kind:"PWH"});return out;}
 // ===== DAILY CANDLE + 15M ENGINE =====
 // Levels come from closed D1 candles (00:00 UTC). Setups come from closed M15 candles of the current UTC day.
 // Bearish setups reuse the bullish logic on a price-inverted copy of the candles (no duplicated code).
+// ===== RULES: keep identical to index.html =====
+const CFG={biasGate:1,slAtr:.5,minRR2:2,maxRiskAtr:6,expirySec:86400,cooldownSec:14400,sameDirLoss:1,autoOffN:6,autoOffR:-3,regMaxAge:1200,legacy:0};
+const atr=(c,n=14)=>{const x=c.slice(-n-1);let t=0;for(let i=1;i<x.length;i++){const q=x[i],p=x[i-1];t+=Math.max(q.h-q.l,Math.abs(q.h-p.c),Math.abs(q.l-p.c));}return t/((x.length-1)||1);};
+const sessOf=t=>{const h=new Date(t*1000).getUTCHours();return h<4?"Asia / early manipulation":h<7?"Asia":h<10?"London":h<16?"New York":"Late";};
 const D0=()=>Math.floor(Date.now()/864e5)*86400;
-function dayLevels(d1,day0){const cl=d1.filter(k=>k.t<day0);if(cl.length<2)return null;
+function dayLevels(d1,day0,cfg){cfg=cfg||CFG;const cl=d1.filter(k=>k.t<day0);if(cl.length<2)return null;
 const Y=cl[cl.length-1],Y2=cl[cl.length-2],td=d1.find(k=>k.t===day0);let bias="NEUTRAL",why="No clear daily signal",inside=false;
 const swL=Y.l<Y2.l&&Y.c>Y2.l,swH=Y.h>Y2.h&&Y.c<Y2.h;
 if(Y.h<=Y2.h&&Y.l>=Y2.l){inside=true;why="Inside bar (mother = day before)";}
@@ -97,37 +101,80 @@ else if(swL&&!swH){bias="BULLISH";why="Swept prior low, rejected";}
 else if(swH&&!swL){bias="BEARISH";why="Swept prior high, rejected";}
 else if(Y.c>Y2.h){bias="BULLISH";why="Closed above prior high";}
 else if(Y.c<Y2.l){bias="BEARISH";why="Closed below prior low";}
+else if(!cfg.legacy){const S=swings(cl,1),H=S.filter(q=>q.t==="H").slice(-2),L=S.filter(q=>q.t==="L").slice(-2);
+if(H.length===2&&L.length===2){if(H[1].p>H[0].p&&L[1].p>L[0].p){bias="BULLISH";why="HH/HL daily structure";}else if(H[1].p<H[0].p&&L[1].p<L[0].p){bias="BEARISH";why="LH/LL daily structure";}}}
 return{pdh:Y.h,pdl:Y.l,pdm:(Y.h+Y.l)/2,R:Y.h-Y.l,bias,why,inside,mother:inside?Y2:null,dopen:td?td.o:null};}
 // TP1 = nearest of Daily Open / PDM that is >=1R away (else 1.5R). TP2 = opposite extreme (else 2.5R).
 function tps(e,r,c1,t2){const k=c1.filter(x=>x[0]!=null&&x[0]-e>=r).sort((x,y)=>x[0]-y[0])[0]||[e+1.5*r,"1.5R"];
 const t1=k[0];return[t1,k[1],t2!=null&&t2-t1>=.5*r?t2:e+Math.max(2.5*r,t1-e+r)];}
 // Bullish-orientation scan: (1) PDL sweep + reclaim + BOS + pin/engulf, (2) daily wick fill continuation
-function scanBull(c,i0,lv,withBias){const n=c.length,st=structure(c,2),a=ar(c),buf=.15*a,P=c[n-1].c,out=[];
+function scanBull(c,i0,lv,withBias,cfg){cfg=cfg||CFG;const n=c.length,st=structure(c,2),a=ar(c),P=c[n-1].c,out=[];
 const bos=st.evs.filter(e=>e.dir===1&&e.i>=i0);
 const patFrom=f=>{for(let i=n-1;i>=f;i--)if(pat(c.slice(0,i+1),1))return i;return -1;};
 const mk=(kind,f,lo)=>{const b=bos.filter(e=>e.i>f).pop(),pi=patFrom(f);if(!b||pi<0)return;
-const ci=Math.max(b.i,pi);if(n-1-ci>6)return;const e=c[ci].c,sl=lo-buf,r=e-sl;if(r<=0||P<=sl)return;
+const ci=Math.max(b.i,pi);if(n-1-ci>6)return;const av=atr(c.slice(0,ci+1)),e=c[ci].c,sl=lo-(cfg.legacy?.15*a:cfg.slAtr*av),r=e-sl;if(r<=0||P<=sl)return;
+if(!cfg.legacy&&kind==="SWEEP"&&e<=lv.pdl)return;
 const q=tps(e,r,[[lv.dopen,"DO"],[lv.pdm,"PDM"]],lv.pdh);
+if(!cfg.legacy&&((q[2]-e)/r<cfg.minRR2||r>cfg.maxRiskAtr*av))return;
 out.push({kind,entry:e,sl,tp1:q[0],tp1s:q[1],tp2:q[2],t:c[ci].t,ts:c[f].t});};
 let f=-1,lo=1e18;for(let i=i0;i<n;i++)if(c[i].l<lv.pdl){if(f<0)f=i;lo=Math.min(lo,c[i].l);}
-if(f>=0){if(P>lv.pdl)mk("SWEEP",f,lo);}
+if(f>=0){if(P>lv.pdl&&(cfg.legacy||!cfg.biasGate||withBias))mk("SWEEP",f,lo);}
 else if(withBias&&lv.dopen!=null){let d=i0,lw=1e18;for(let i=i0;i<n;i++)if(c[i].l<lw){lw=c[i].l;d=i;}
 if(lw<lv.dopen&&lw<=lv.pdm)mk("WICK",d,lw);}
 return out;}
-function daily(d1,m15){const day0=D0(),lv=dayLevels(d1,day0);if(!lv)return null;
+// ===== CHART PATTERNS (breakout close of a 15M candle) + QM RETEST =====
+function chartPatterns(c,cfg){const n=c.length,out=[];if(n<60)return out;
+const a=atr(c),S=swings(c.slice(-160),3).map(s=>({...s,i:s.i+Math.max(0,n-160)})),H=S.filter(s=>s.t==="H"),L=S.filter(s=>s.t==="L");
+const pt=(i,p)=>[c[i].t,p];const add=(kind,d,i,stop,move,draw)=>{const e=c[i].c,sl=stop-d*cfg.slAtr*a,r=(e-sl)*d;
+if(r<=0||r>cfg.maxRiskAtr*a||move<1.2*r||(c[n-1].c-sl)*d<=0||out.some(x=>x.dir===d))return;
+out.push({kind,dir:d,entry:e,sl,tp1:e+d*r,tp1s:"1R",tp2:e+d*move,t:c[i].t,ts:c[i].t,draw});};
+for(let i=n-1;i>=n-3;i--){
+const cross=(f,d)=>(c[i].c-f(i))*d>0&&(c[i-1].c-f(i-1))*d<=0;
+const h=H.filter(s=>s.i+3<=i).slice(-3),l=L.filter(s=>s.i+3<=i).slice(-3);if(h.length<2||l.length<2)continue;
+for(const d of[1,-1]){const P=d===-1?h:l,O=d===-1?l:h,far=v=>d===-1?Math.max(...v):Math.min(...v),near=v=>d===-1?Math.min(...v):Math.max(...v);
+const between=(x,y)=>O.filter(s=>s.i>x.i&&s.i<y.i).map(s=>s.p);
+if(P.length===3){const[x,y,z]=P,m=between(x,z);
+if(m.length&&(x.p-y.p)*d>.5*a&&(z.p-y.p)*d>.5*a&&Math.abs(x.p-z.p)<1.5*a){const nk=near(m);
+if(cross(()=>nk,d))add(d===-1?"HEAD_SHOULDERS":"INV_HEAD_SHOULDERS",d,i,(z.p+nk)/2,Math.abs(y.p-nk),[[x,y,z].map(s=>pt(s.i,s.p)),[pt(x.i,nk),pt(i,nk)]]);}}
+const[x,y]=P.slice(-2),m=between(x,y);
+if(m.length&&y.i-x.i>=8&&Math.abs(x.p-y.p)<.5*a){const nk=near(m),top=far([x.p,y.p]);
+if(Math.abs(top-nk)>2*a&&cross(()=>nk,d))add(d===-1?"DOUBLE_TOP":"DOUBLE_BOTTOM",d,i,(top+nk)/2,Math.abs(top-nk),[[pt(x.i,x.p),pt(y.i,y.p)],[pt(x.i,nk),pt(i,nk)]]);}}
+const line=v=>{const x=v[0],y=v[v.length-1],m=(y.p-x.p)/(y.i-x.i);return{m,at:j=>x.p+m*(j-x.i),x};};
+const U=line(h),D=line(l),s=Math.max(U.x.i,D.x.i),span=i-s,w0=U.at(s)-D.at(s),w1=U.at(i)-D.at(i);
+if(span<12||w0<2*a||w1<=0)continue;
+const dir=m=>Math.abs(m*span)<.8*a?0:Math.sign(m),u=dir(U.m),v=dir(D.m),narrow=w1<.7*w0,par=Math.abs(w1-w0)<.3*w0;
+let name=null,only=0;
+if(!u&&!v)name="RECTANGLE";else if(!u&&v===1&&narrow)name="ASC_TRIANGLE";else if(u===-1&&!v&&narrow)name="DESC_TRIANGLE";
+else if(u===-1&&v===1&&narrow)name="SYM_TRIANGLE";else if(u===1&&v===1&&narrow){name="RISING_WEDGE";only=-1;}
+else if(u===-1&&v===-1&&narrow){name="FALLING_WEDGE";only=1;}else if(u===1&&v===1&&par){name="RISING_CHANNEL";only=-1;}
+else if(u===-1&&v===-1&&par){name="FALLING_CHANNEL";only=1;}
+if(name)for(const d of[1,-1]){if(only&&d!==only)continue;const B=d===1?U:D;
+if(cross(B.at,d))add(name,d,i,B.at(i)-d*w1/2,w0,[U,D].map(q=>[pt(q.x.i,q.x.p),pt(i,q.at(i))]));}}
+// QM: H, L, higher high, lower low, then first retest of H with a rejection candle (mirror for buys)
+for(const d of[-1,1]){const T=d===-1?"H":"L",P=d===-1?H:L,O=d===-1?L:H;
+for(let q=P.length-1;q>0;q--){const x=P[q-1],y=P[q];if((x.p-y.p)*d<=0)continue;
+const o=O.filter(s=>s.i>x.i&&s.i<y.i).pop(),z=O.find(s=>s.i>y.i);if(!o||!z||(z.p-o.p)*d<=0||n-z.i>80)continue;
+const i=n-1,touch=k=>(k-x.p)*d<=.25*a,k=d===-1?c[i].h:c[i].l;
+if(!touch(k)||c.slice(z.i+1,i).some(q=>touch(d===-1?q.h:q.l))||(c[i].c-x.p)*d<=0||!pat(c,d))break;
+add("QM_RETEST",d,i,k,Math.abs(c[i].c-z.p),[[x,o,y,z].map(s=>pt(s.i,s.p)),[pt(x.i,x.p),pt(i,x.p)]]);break;}}
+return out;}
+function safePatterns(c,cfg){try{return chartPatterns(c,cfg);}catch(e){console.warn("pattern error",e.message);return[];}}
+function daily(d1,m15,day0,cfg){cfg=cfg||CFG;day0=day0||D0();const lv=dayLevels(d1,day0,cfg);if(!lv)return null;
 const f0=m15.find(k=>k.t>=day0);if(lv.dopen==null&&f0)lv.dopen=f0.o;
 const c=m15.slice(0,-1),i0=c.findIndex(k=>k.t>=day0),res={lv,sigs:[]};if(i0<0||c.length<30)return res;
-const buf=.15*ar(c),sigs=[];
-scanBull(c,i0,lv,lv.bias==="BULLISH").forEach(x=>sigs.push({...x,dir:1}));
+const buf=cfg.legacy?.15*ar(c):cfg.slAtr*atr(c),sigs=[];
+scanBull(c,i0,lv,lv.bias==="BULLISH",cfg).forEach(x=>sigs.push({...x,dir:1}));
 const mc=c.map(k=>({o:-k.o,h:-k.l,l:-k.h,c:-k.c,t:k.t})),ml={pdh:-lv.pdl,pdl:-lv.pdh,pdm:-lv.pdm,R:lv.R,dopen:lv.dopen==null?null:-lv.dopen};
-scanBull(mc,i0,ml,lv.bias==="BEARISH").forEach(x=>sigs.push({...x,dir:-1,entry:-x.entry,sl:-x.sl,tp1:-x.tp1,tp2:-x.tp2}));
+scanBull(mc,i0,ml,lv.bias==="BEARISH",cfg).forEach(x=>sigs.push({...x,dir:-1,entry:-x.entry,sl:-x.sl,tp1:-x.tp1,tp2:-x.tp2}));
 if(lv.inside){const M=lv.mother,mid=(M.h+M.l)/2,n=c.length,P=c[n-1].c;
 for(let i=i0;i<n;i++){const k=c[i],d=k.c>M.h?1:k.c<M.l?-1:0;if(!d)continue;
 if(n-1-i<=6&&(d===1?P>M.h:P<M.l)){const e=k.c,sl=mid-d*buf,r=(e-sl)*d;
-if(r>0)sigs.push({kind:"INSIDE",dir:d,entry:e,sl,tp1:e+d*1.5*r,tp1s:"1.5R",tp2:e+d*Math.max(2.5*r,M.h-M.l),t:k.t,ts:k.t});}
+if(r>0&&(cfg.legacy||r<=cfg.maxRiskAtr*atr(c)))sigs.push({kind:"INSIDE",dir:d,entry:e,sl,tp1:e+d*1.5*r,tp1s:"1.5R",tp2:e+d*Math.max(2.5*r,M.h-M.l),t:k.t,ts:k.t});}
 break;}}
 sigs.forEach(x=>{x.type=x.kind==="SWEEP"?(x.dir===1?"PDL Sweep + 15M Bullish BOS":"PDH Sweep + 15M Bearish BOS"):x.kind==="WICK"?"Daily Wick Fill + 15M "+(x.dir===1?"Bullish":"Bearish")+" BOS":"Inside Bar Breakout ("+(x.dir===1?"long":"short")+")";
-x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);});
+x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);});
+if(!cfg.legacy)safePatterns(c,cfg).forEach(x=>{if(c.findIndex(k=>k.t===x.t)<i0||(cfg.biasGate&&lv.bias===(x.dir===1?"BEARISH":"BULLISH")))return;
+x.type=x.kind.replace(/_/g," ")+" ("+(x.dir===1?"long":"short")+")";x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);sigs.push(x);});
 res.sigs=sigs.sort((a,b)=>b.t-a.t);return res;}
 
 // ===== DATA =====
@@ -147,32 +194,35 @@ if(e&&e.dir===dir&&c.length-1-e.i<=3)return{tf,type:e.type};}return null;}
 // ===== SERVER GLUE (Telegram alerts, state, scan loop) =====
 const TG_TOKEN=process.env.TG_TOKEN||"",TG_CHAT=process.env.TG_CHAT||"",DRY=!!process.env.DRY_RUN;
 const STAGES=(process.env.ALERT_STAGES||"TRIGGERED").split(",").map(s=>s.trim().toUpperCase());
-const TG_MAXAGE=3600,CONC=2,STATE_FILE=process.env.STATE_FILE||"state.json";
+const CONC=2,STATE_FILE=process.env.STATE_FILE||"state.json";
 const fx=x=>x.toFixed(x>1000?2:x>100?3:4);
 // Entry is a zone, not a point: nominal entry +/- ZONE x risk (default 0.25R each side).
 const ZONE=+(process.env.ENTRY_ZONE||.25);
 function ez(r){const k=ZONE*Math.abs(r.entry-r.sl);return{lo:r.entry-k,hi:r.entry+k};}
 const utc=t=>new Date(t*1000).toISOString().slice(5,16).replace("T"," ")+" UTC";
 const nm=s=>WATCH[s]?WATCH[s][0]:s;
-let state={sent:{}};try{state=JSON.parse(fs.readFileSync(STATE_FILE,"utf8"));if(!state.sent)state.sent={};}catch(e){}
-function saveState(){const cut=Date.now()-2592e5;Object.keys(state.sent).forEach(k=>{if(state.sent[k]<cut)delete state.sent[k];});fs.writeFileSync(STATE_FILE,JSON.stringify(state));}
+// A missing file is a first run. A damaged file stops the run so history is never overwritten.
+function load(file,empty){if(!fs.existsSync(file))return empty;return JSON.parse(fs.readFileSync(file,"utf8"));}
+function save(file,text){fs.writeFileSync(file+".tmp",text);fs.renameSync(file+".tmp",file);}
+let state=load(STATE_FILE,{sent:{}});if(!state.sent)state.sent={};
+function saveState(){const cut=Date.now()-2592e5;Object.keys(state.sent).forEach(k=>{if(state.sent[k]<cut)delete state.sent[k];});save(STATE_FILE,JSON.stringify(state));}
 
 // ===== OUTCOME TRACKING =====
 // Every sent signal is saved to results.json. Each run, open signals are checked against M1 candles since entry.
 // Model: half closes at TP1, stop then moves to entry (breakeven), the other half runs to TP2.
 // Results are measured from the middle of the entry zone.
 // If one candle touches both the stop and a target, the stop counts first (conservative).
-const RES_FILE=process.env.RESULTS_FILE||"results.json",EXPIRE=48*3600;
-let RS={sigs:{}};try{RS=JSON.parse(fs.readFileSync(RES_FILE,"utf8"));if(!RS.sigs)RS.sigs={};}catch(e){}
-function saveRes(){fs.writeFileSync(RES_FILE,JSON.stringify(RS,null,1));}
+const RES_FILE=process.env.RESULTS_FILE||"results.json",EXPIRE=CFG.expirySec;
+let RS=load(RES_FILE,{sigs:{}});if(!RS.sigs)RS.sigs={};
+function saveRes(){save(RES_FILE,JSON.stringify(RS,null,1));}
 function record(x){RS.sigs[x.key]={key:x.key,sym:x.sym,name:x.r.name,dir:x.r.dir,kind:x.r.kind||"SCAN",type:x.r.type,entry:x.r.entry,elo:ez(x.r).lo,ehi:ez(x.r).hi,sl:x.r.sl,tp1:x.r.tp1,tp2:x.r.tp2,from:x.from,sent:Math.floor(Date.now()/1000),status:"OPEN"};}
 function judge(s,cs,now){const d=s.dir,rk=Math.abs(s.entry-s.sl),rr1=Math.abs(s.tp1-s.entry)/rk,rr2=Math.abs(s.tp2-s.entry)/rk;
 const up=(k,p)=>d===1?k.h>=p:k.l<=p,dn=(k,p)=>d===1?k.l<=p:k.h>=p;let t1=0;
-for(const k of cs){if(k.t<s.from)continue;
+let last=null;for(const k of cs){if(k.t<s.from)continue;if(k.t>=s.from+EXPIRE)break;last=k;
 if(!t1){if(dn(k,s.sl))return{status:"LOSS",r:-1,closed:k.t};
 if(up(k,s.tp1)){t1=k.t;if(up(k,s.tp2))return{status:"WIN",r:.5*rr1+.5*rr2,tp1At:t1,closed:k.t};}}
 else{if(dn(k,s.entry))return{status:"BE",r:.5*rr1,tp1At:t1,closed:k.t};if(up(k,s.tp2))return{status:"WIN",r:.5*rr1+.5*rr2,tp1At:t1,closed:k.t};}}
-if(now-s.from>EXPIRE)return t1?{status:"TP1",r:.5*rr1,tp1At:t1,closed:Math.floor(now)}:{status:"EXPIRED",r:0,closed:Math.floor(now)};
+if(now-s.from>=EXPIRE&&last){const m=(last.c-s.entry)*d/rk;return{status:"EXPIRED",r:t1?.5*rr1+.5*m:m,tp1At:t1||undefined,closed:s.from+EXPIRE};}
 return{status:"OPEN",tp1At:t1||undefined};}
 async function getSince(ws,sym,from){const m=await request(ws,{ticks_history:sym,style:"candles",granularity:60,start:from,end:"latest",count:5000});
 if(!m.candles)throw new Error((m.error&&m.error.message)||"no data");return m.candles.map(x=>({o:+x.open,h:+x.high,l:+x.low,c:+x.close,t:x.epoch}));}
@@ -183,9 +233,9 @@ console.log("tracking:",Object.values(RS.sigs).filter(q=>q.status==="OPEN").leng
 const fr=n=>(n>=0?"+":"")+n.toFixed(2)+"R";
 function outcomeLine(s){const t="<b>"+s.name+" "+(s.dir===1?"LONG":"SHORT")+"</b>";
 return s.status==="WIN"?"✅ "+t+" hit TP2 ("+fr(s.r)+")":s.status==="BE"?"⚖️ "+t+" hit TP1, then returned to entry ("+fr(s.r)+")":
-s.status==="TP1"?"🟡 "+t+" hit TP1, expired before TP2 ("+fr(s.r)+")":s.status==="LOSS"?"❌ "+t+" stopped out (-1.00R)":"⏱ "+t+" expired without hitting TP1 or SL (0R)";}
-function summary(){const C=Object.values(RS.sigs).filter(s=>s.status!=="OPEN"&&s.status!=="EXPIRED");if(!C.length)return null;
-const agg=L=>{const w=L.filter(s=>s.status!=="LOSS").length,R=L.reduce((a,s)=>a+s.r,0);return{n:L.length,wr:w/L.length*100,R,avg:R/L.length};};
+s.status==="TP1"?"🟡 "+t+" hit TP1, expired before TP2 ("+fr(s.r)+")":s.status==="LOSS"?"❌ "+t+" stopped out (-1.00R)":"⏱ "+t+" expired after 24h ("+fr(s.r)+")";}
+function summary(){const C=Object.values(RS.sigs).filter(s=>s.status!=="OPEN");if(!C.length)return null;
+const agg=L=>{const w=L.filter(s=>s.tp1At||["WIN","BE","TP1"].includes(s.status)).length,R=L.reduce((a,s)=>a+s.r,0);return{n:L.length,wr:w/L.length*100,R,avg:R/L.length};};
 const fmt=(k,a)=>k+": "+a.n+" trades, "+a.wr.toFixed(0)+"% hit TP1, "+fr(a.R)+" total, "+fr(a.avg)+" avg";
 const by={};C.forEach(s=>(by[s.kind]=by[s.kind]||[]).push(s));
 return"📊 <b>Track record</b>\n"+fmt("All",agg(C))+"\n"+Object.keys(by).sort().map(k=>fmt(k,agg(by[k]))).join("\n")+"\nStill open: "+Object.values(RS.sigs).filter(s=>s.status==="OPEN").length;}
@@ -201,7 +251,8 @@ Object.keys(WATCH).forEach(k=>{if(!seen[k]&&!REAL[k]){delete WATCH[k];delete OPE
 
 function chartPNG(c,o){if(!createCanvas)return null;
 const W=1000,H=600,L=10,R=100,T=64,B=20,pw=W-L-R,ph=H-T-B,cv=createCanvas(W,H);const g=cv.getContext("2d");
-const cs=c.slice(-80),n=cs.length;let hi=-1e18,lo=1e18;
+const first=Math.min(Infinity,...(o.draw||[]).flat().map(q=>q[0])),back=c.filter(k=>k.t>=first).length;
+const cs=c.slice(-Math.min(170,Math.max(80,back+10))),n=cs.length;let hi=-1e18,lo=1e18;
 cs.forEach(k=>{hi=Math.max(hi,k.h);lo=Math.min(lo,k.l);});[o.entry,o.sl,o.tp1,o.tp2].forEach(p=>{hi=Math.max(hi,p);lo=Math.min(lo,p);});
 const pd=(hi-lo)*.06||1;hi+=pd;lo-=pd;
 const y=p=>T+(hi-p)/(hi-lo)*ph,slot=pw*.68/n,x=i=>L+slot*(i+.5),bw=Math.max(2,slot*.62);
@@ -213,6 +264,8 @@ if(o.zone){g.fillStyle=o.zone.dir===1?"rgba(16,185,129,.12)":"rgba(244,63,94,.12
 g.fillStyle=v.c;g.font="12px sans-serif";g.textAlign="left";g.fillText(v.l,L+6,y(v.p)-8);});
 cs.forEach((k,i)=>{const col=k.c>=k.o?"#10b981":"#f43f5e",xx=x(i);g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1;g.beginPath();g.moveTo(xx,y(k.h));g.lineTo(xx,y(k.l));g.stroke();
 const a1=y(Math.max(k.o,k.c)),a2=y(Math.min(k.o,k.c));g.fillRect(xx-bw/2,a1,bw,Math.max(1,a2-a1));});
+const ix=t=>cs.findIndex(k=>k.t===t);g.save();g.beginPath();g.rect(L,T,W-R-L,ph);g.clip();g.strokeStyle="#facc15";g.lineWidth=2;
+(o.draw||[]).forEach(line=>{g.beginPath();let on=false;line.forEach(([t,p])=>{const i=ix(t);if(i<0)return;if(on)g.lineTo(x(i),y(p));else g.moveTo(x(i),y(p));on=true;});g.stroke();});g.restore();
 let ei=cs.findIndex(k=>k.t===o.t);if(ei<0)ei=n-1;
 const x0=x(ei),x1=W-R,ye=y(o.entry),d=o.dir;
 g.fillStyle="rgba(244,63,94,.25)";g.fillRect(x0,Math.min(ye,y(o.sl)),x1-x0,Math.abs(y(o.sl)-ye));
@@ -244,7 +297,7 @@ if(png){f.append("caption",text);f.append("photo",new Blob([png],{type:"image/pn
 f.append("text",text);return tgApi("sendMessage",f);}
 
 function collectDaily(sym,dd,m,out){const now=Date.now()/1000;
-dd.sigs.forEach(x=>{if(now-(x.t+900)>TG_MAXAGE)return;
+dd.sigs.forEach(x=>{if(now-(x.t+900)>CFG.regMaxAge)return;
 out.push({key:"D|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t,sym,from:x.t+900,m,r:{...x,name:nm(sym),sub:"M15 · "+x.type+" · "+utc(x.t+900),when:utc(x.t+900),extra:"Daily bias: "+dd.lv.bias,
 lines:[{p:dd.lv.pdh,l:"PDH",c:"#f59e0b"},{p:dd.lv.pdl,l:"PDL",c:"#38bdf8"}]}});});}
 function collectScan(sym,a,m,out){if(!STAGES.includes(a.stage))return;const rk=Math.abs(a.entry-a.sl);
@@ -258,8 +311,8 @@ s.h4=await getC(ws,sym,"H4");await sleep(DELAY);s.h1=await getC(ws,sym,"H1");awa
 try{s.d1=await getC(ws,sym,"D1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 try{s.w1=await getC(ws,sym,"W1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 const m=await getC(ws,sym,"M15");await sleep(DELAY);
-let a=null;try{a=analyze(s,m);}catch(e){}
-let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){}
+let a=null;try{a=analyze(s,m);}catch(e){console.log("analyze error",sym,e.message);}
+let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){console.log("daily error",sym,e.message);}
 if(dd)collectDaily(sym,dd,m,out);
 if(a){if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir);if(tg){a.stage="TRIGGERED";a.tg=tg;a.sc+=3;}}
 a.name=nm(sym);a.time=new Date().toISOString().slice(11,16)+" UTC";collectScan(sym,a,m,out);}}
@@ -272,12 +325,20 @@ await Promise.all(Array.from({length:CONC},worker));
 console.log("scanned",ok,"of",syms.length,"symbols,",out.length,"candidate alerts"+(fatal?" (stopped early: "+fatal.message+")":""));
 return out;}
 
+function muted(T,sym,kind,now,cfg){let n=0,sum=0;for(const k in T){const s=T[k];if(s.sym!==sym||s.kind!==kind||s.closed==null||s.r==null||s.closed>now||now-s.closed>2592e3)continue;n++;sum+=s.r;}return n>=cfg.autoOffN&&sum<cfg.autoOffR;}
+function gateSig(T,sym,x,now,day0,cfg){if(cfg.legacy)return"";
+for(const k in T){const s=T[k];if(s.sym!==sym)continue;
+if(s.closed==null||s.closed>now)return"already active";
+if(now-s.closed<cfg.cooldownSec)return"cooldown";
+if(cfg.sameDirLoss&&s.dir===x.dir&&s.status==="LOSS"&&s.closed>=day0)return"same side lost today";}
+return muted(T,sym,x.kind,now,cfg)?"muted setup":"";}
 async function sendAll(out){const todo=out.filter(x=>!state.sent[x.key]&&!RS.sigs[x.key]).sort((a,b)=>a.r.t-b.r.t);
 console.log("new alerts:",todo.length);let n=0;
-for(const x of todo){let png=null;try{png=chartPNG(x.m,x.r);}catch(e){console.log("chart failed:",e.message);}
+for(const x of todo){const why=gateSig(RS.sigs,x.sym,{dir:x.r.dir,kind:x.r.kind||"SCAN"},Date.now()/1000,D0(),CFG);if(why){console.log("blocked",x.key,why);continue;}
+let png=null;try{png=chartPNG(x.m,x.r);}catch(e){console.log("chart failed:",e.message);}
 if(DRY){console.log("---\n"+tgCaption(x.r).replace(/<[^>]+>/g,"")+"\n(chart: "+(png?png.length+" bytes":"none")+")");
 if(png&&process.env.OUT_DIR)fs.writeFileSync(process.env.OUT_DIR+"/alert-"+(++n)+".png",png);continue;}
-if(await tgSend(tgCaption(x.r),png)){state.sent[x.key]=Date.now();record(x);}
+if(await tgSend(tgCaption(x.r),png)){state.sent[x.key]=Date.now();record(x);saveState();saveRes();}
 await sleep(1500);}}
 
 async function main(){
