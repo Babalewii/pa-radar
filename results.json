@@ -416,8 +416,10 @@
    "tp2": 6526.298070000002,
    "from": 1797793200,
    "sent": 1797796796,
-   "status": "OPEN",
-   "tp1At": 1797823260
+   "status": "WIN",
+   "tp1At": 1797823260,
+   "r": 2.000000000000007,
+   "closed": 1797926280
   },
   "D|JD10|WICK|1|1797792300": {
    "key": "D|JD10|WICK|1|1797792300",
@@ -472,7 +474,8 @@
    "tp2": 4993.194734999998,
    "from": 1797795900,
    "sent": 1797796806,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1797918660
   },
   "D|1HZ10V|WICK|1|1797795000": {
    "key": "D|1HZ10V|WICK|1|1797795000",
@@ -544,7 +547,8 @@
    "tp2": 996586.2012749999,
    "from": 1797806700,
    "sent": 1797808856,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1797907680
   },
   "D|1HZ75V|SWEEP|1|1797805800": {
    "key": "D|1HZ75V|SWEEP|1|1797805800",
@@ -581,7 +585,8 @@
    "tp2": 6590.30841,
    "from": 1797806700,
    "sent": 1797808860,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1797921840
   },
   "D|R_100|SWEEP|-1|1797806700": {
    "key": "D|R_100|SWEEP|-1|1797806700",
@@ -706,8 +711,10 @@
    "tp2": 3594.6748999999995,
    "from": 1797819300,
    "sent": 1797819860,
-   "status": "OPEN",
-   "tp1At": 1797862260
+   "status": "WIN",
+   "tp1At": 1797862260,
+   "r": 2.0000000000000084,
+   "closed": 1797913980
   },
   "D|R_10|SWEEP|-1|1797840900": {
    "key": "D|R_10|SWEEP|-1|1797840900",
@@ -743,7 +750,8 @@
    "tp2": 561.9927299999999,
    "from": 1797841800,
    "sent": 1797845155,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1797906720
   },
   "D|CRASH500|SWEEP|1|1797840900": {
    "key": "D|CRASH500|SWEEP|1|1797840900",
@@ -983,7 +991,9 @@
    "tp2": 1.2818,
    "from": 1797877800,
    "sent": 1797880802,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797904200
   },
   "D|JD50|WICK|1|1797877800": {
    "key": "D|JD50|WICK|1|1797877800",
@@ -1172,6 +1182,127 @@
    "tp2": 1.44271,
    "from": 1797903000,
    "sent": 1797903613,
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797914280
+  },
+  "D|frxUSDCAD|SWEEP|1|1797921900": {
+   "key": "D|frxUSDCAD|SWEEP|1|1797921900",
+   "sym": "frxUSDCAD",
+   "name": "USD/CAD",
+   "dir": 1,
+   "kind": "SWEEP",
+   "type": "PDL Sweep + 15M Bullish BOS",
+   "entry": 1.43716,
+   "elo": 1.436857285,
+   "ehi": 1.437462715,
+   "sl": 1.4359491400000002,
+   "tp1": 1.43957,
+   "tp2": 1.44271,
+   "from": 1797922800,
+   "sent": 1797926309,
+   "status": "OPEN"
+  },
+  "D|frxNZDUSD|WICK|1|1797921900": {
+   "key": "D|frxNZDUSD|WICK|1|1797921900",
+   "sym": "frxNZDUSD",
+   "name": "NZD/USD",
+   "dir": 1,
+   "kind": "WICK",
+   "type": "Daily Wick Fill + 15M Bullish BOS",
+   "entry": 0.53632,
+   "elo": 0.5360743649999999,
+   "ehi": 0.5365656350000001,
+   "sl": 0.5353374599999999,
+   "tp1": 0.5377938100000001,
+   "tp2": 0.5387763500000002,
+   "from": 1797922800,
+   "sent": 1797926311,
+   "status": "OPEN"
+  },
+  "D|stpRNG|WICK|1|1797923700": {
+   "key": "D|stpRNG|WICK|1|1797923700",
+   "sym": "stpRNG",
+   "name": "Step Index",
+   "dir": 1,
+   "kind": "WICK",
+   "type": "Daily Wick Fill + 15M Bullish BOS",
+   "entry": 7340.7,
+   "elo": 7338.3616,
+   "ehi": 7343.0383999999995,
+   "sl": 7331.3464,
+   "tp1": 7354.730399999999,
+   "tp2": 7364.083999999999,
+   "from": 1797924600,
+   "sent": 1797926313,
+   "status": "OPEN"
+  },
+  "D|frxAUDUSD|SWEEP|-1|1797923700": {
+   "key": "D|frxAUDUSD|SWEEP|-1|1797923700",
+   "sym": "frxAUDUSD",
+   "name": "AUD/USD",
+   "dir": -1,
+   "kind": "SWEEP",
+   "type": "PDH Sweep + 15M Bearish BOS",
+   "entry": 0.64858,
+   "elo": 0.6483408075000001,
+   "ehi": 0.6488191925,
+   "sl": 0.64953677,
+   "tp1": 0.6471448450000001,
+   "tp2": 0.64632,
+   "from": 1797924600,
+   "sent": 1797926315,
+   "status": "OPEN"
+  },
+  "D|frxNZDUSD|SWEEP|-1|1797923700": {
+   "key": "D|frxNZDUSD|SWEEP|-1|1797923700",
+   "sym": "frxNZDUSD",
+   "name": "NZD/USD",
+   "dir": -1,
+   "kind": "SWEEP",
+   "type": "PDH Sweep + 15M Bearish BOS",
+   "entry": 0.53618,
+   "elo": 0.535861865,
+   "ehi": 0.536498135,
+   "sl": 0.5374525400000001,
+   "tp1": 0.5342711899999999,
+   "tp2": 0.5329986499999997,
+   "from": 1797924600,
+   "sent": 1797926318,
+   "status": "OPEN"
+  },
+  "D|R_75|SWEEP|1|1797924600": {
+   "key": "D|R_75|SWEEP|1|1797924600",
+   "sym": "R_75",
+   "name": "Volatility 75",
+   "dir": 1,
+   "kind": "SWEEP",
+   "type": "PDL Sweep + 15M Bullish BOS",
+   "entry": 43490.968,
+   "elo": 43059.8037676,
+   "ehi": 43922.1322324,
+   "sl": 41766.3110704,
+   "tp1": 46077.9533944,
+   "tp2": 47802.61032400001,
+   "from": 1797925500,
+   "sent": 1797926320,
+   "status": "OPEN"
+  },
+  "D|cryBTCUSD|WICK|-1|1797924600": {
+   "key": "D|cryBTCUSD|WICK|-1|1797924600",
+   "sym": "cryBTCUSD",
+   "name": "BTC/USD",
+   "dir": -1,
+   "kind": "WICK",
+   "type": "Daily Wick Fill + 15M Bearish BOS",
+   "entry": 44875.812,
+   "elo": 44616.416822499996,
+   "ehi": 45135.2071775,
+   "sl": 45913.39271,
+   "tp1": 43319.44093499999,
+   "tp2": 42281.86022499999,
+   "from": 1797925500,
+   "sent": 1797926322,
    "status": "OPEN"
   }
  },
