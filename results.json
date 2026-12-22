@@ -724,7 +724,9 @@
    "tp2": 4901.073,
    "from": 1797841800,
    "sent": 1797845153,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797888420
   },
   "D|BOOM300N|SWEEP|1|1797840900": {
    "key": "D|BOOM300N|SWEEP|1|1797840900",
@@ -758,7 +760,8 @@
    "tp2": 3041.4346775000004,
    "from": 1797841800,
    "sent": 1797845157,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1797902280
   },
   "D|JD100|INSIDE|-1|1797840900": {
    "key": "D|JD100|INSIDE|-1|1797840900",
@@ -809,8 +812,10 @@
    "tp2": 387.03,
    "from": 1797842700,
    "sent": 1797845163,
-   "status": "OPEN",
-   "tp1At": 1797848580
+   "status": "WIN",
+   "tp1At": 1797848580,
+   "r": 2.2961841373688956,
+   "closed": 1797885120
   },
   "D|frxGBPUSD|WICK|-1|1797841800": {
    "key": "D|frxGBPUSD|WICK|-1|1797841800",
@@ -920,7 +925,9 @@
    "tp2": 10006.29,
    "from": 1797843600,
    "sent": 1797845175,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797880860
   },
   "D|JD75|SWEEP|-1|1797843600": {
    "key": "D|JD75|SWEEP|-1|1797843600",
@@ -937,8 +944,10 @@
    "tp2": 2750.2308000000007,
    "from": 1797844500,
    "sent": 1797845176,
-   "status": "OPEN",
-   "tp1At": 1797865440
+   "status": "WIN",
+   "tp1At": 1797865440,
+   "r": 2,
+   "closed": 1797888420
   },
   "D|CRASH500|SWEEP|-1|1797876900": {
    "key": "D|CRASH500|SWEEP|-1|1797876900",
@@ -955,7 +964,9 @@
    "tp2": 2942.658,
    "from": 1797877800,
    "sent": 1797880800,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797902340
   },
   "D|frxGBPUSD|SWEEP|1|1797876900": {
    "key": "D|frxGBPUSD|SWEEP|1|1797876900",
@@ -1091,7 +1102,9 @@
    "tp2": 3044.11,
    "from": 1797880500,
    "sent": 1797880816,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797882240
   },
   "D|BOOM300N|SWEEP|1|1797879600": {
    "key": "D|BOOM300N|SWEEP|1|1797879600",
@@ -1143,7 +1156,24 @@
    "from": 1797880500,
    "sent": 1797880822,
    "status": "OPEN"
+  },
+  "D|frxUSDCAD|SWEEP|1|1797902100": {
+   "key": "D|frxUSDCAD|SWEEP|1|1797902100",
+   "sym": "frxUSDCAD",
+   "name": "USD/CAD",
+   "dir": 1,
+   "kind": "SWEEP",
+   "type": "PDL Sweep + 15M Bullish BOS",
+   "entry": 1.43761,
+   "elo": 1.43723967,
+   "ehi": 1.43798033,
+   "sl": 1.4361286800000002,
+   "tp1": 1.43957,
+   "tp2": 1.44271,
+   "from": 1797903000,
+   "sent": 1797903613,
+   "status": "OPEN"
   }
  },
- "sumDay": 20808
+ "sumDay": 20809
 }
