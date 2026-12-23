@@ -1463,7 +1463,9 @@
    "tp2": 75.25579074999999,
    "from": 1797953400,
    "sent": 1797954216,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797976080
   },
   "D|frxEURUSD|SWEEP|-1|1797952500": {
    "key": "D|frxEURUSD|SWEEP|-1|1797952500",
@@ -1497,7 +1499,10 @@
    "tp2": 1978.1242222222222,
    "from": 1797973200,
    "sent": 1797973577,
-   "status": "OPEN"
+   "status": "BE",
+   "r": 0.5,
+   "tp1At": 1797980100,
+   "closed": 1797980580
   },
   "D|frxUSDCAD|DOUBLE_TOP|-1|1797972300": {
    "key": "D|frxUSDCAD|DOUBLE_TOP|-1|1797972300",
@@ -1515,7 +1520,41 @@
    "from": 1797973200,
    "sent": 1797973579,
    "status": "OPEN"
+  },
+  "D|JD75|HEAD_SHOULDERS|-1|1797987600": {
+   "key": "D|JD75|HEAD_SHOULDERS|-1|1797987600",
+   "sym": "JD75",
+   "name": "Jump 75",
+   "dir": -1,
+   "kind": "HEAD_SHOULDERS",
+   "type": "HEAD SHOULDERS (short)",
+   "entry": 2844.37,
+   "elo": 2828.723482142857,
+   "ehi": 2860.016517857143,
+   "sl": 2906.9560714285717,
+   "tp1": 2781.783928571428,
+   "tp2": 2687.45,
+   "from": 1797988500,
+   "sent": 1797988710,
+   "status": "OPEN"
+  },
+  "S|CRASH500|1|3030.928|3039.440|TRIGGERED": {
+   "key": "S|CRASH500|1|3030.928|3039.440|TRIGGERED",
+   "sym": "CRASH500",
+   "name": "Crash 500",
+   "dir": 1,
+   "kind": "SCAN",
+   "type": "Scanner · TRIGGERED · OB + FVG + RBS (reversal)",
+   "entry": 3038.017,
+   "elo": 3035.7605479999997,
+   "ehi": 3040.273452,
+   "sl": 3028.991192,
+   "tp1": 3079.8366400000004,
+   "tp2": 3098.3026600000003,
+   "from": 1797988500,
+   "sent": 1797988712,
+   "status": "OPEN"
   }
  },
- "sumDay": 20809
+ "sumDay": 20810
 }
