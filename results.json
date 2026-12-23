@@ -1435,7 +1435,9 @@
    "tp2": 0.6582091749999999,
    "from": 1797952500,
    "sent": 1797954212,
-   "status": "OPEN"
+   "status": "EXPIRED",
+   "r": -0.6060264863379268,
+   "closed": 1798038900
   },
   "D|frxUSDJPY|WICK|-1|1797951600": {
    "key": "D|frxUSDJPY|WICK|-1|1797951600",
@@ -1587,7 +1589,9 @@
    "tp2": 3540.535178571428,
    "from": 1798010100,
    "sent": 1798010659,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798057020
   },
   "D|BOOM1000|WICK|1|1798036200": {
    "key": "D|BOOM1000|WICK|1|1798036200",
@@ -1621,7 +1625,10 @@
    "tp2": 330.03999999999996,
    "from": 1798038000,
    "sent": 1798038249,
-   "status": "OPEN"
+   "status": "BE",
+   "r": 0.5,
+   "tp1At": 1798049160,
+   "closed": 1798054980
   },
   "D|JD25|SYM_TRIANGLE|1|1798037100": {
    "key": "D|JD25|SYM_TRIANGLE|1|1798037100",
@@ -1638,7 +1645,9 @@
    "tp2": 124974.66266666667,
    "from": 1798038000,
    "sent": 1798038251,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798043280
   },
   "D|JD100|WICK|1|1798037100": {
    "key": "D|JD100|WICK|1|1798037100",
@@ -1655,6 +1664,23 @@
    "tp2": 30.7,
    "from": 1798038000,
    "sent": 1798038253,
+   "status": "OPEN"
+  },
+  "D|1HZ100V|INV_HEAD_SHOULDERS|1|1798056900": {
+   "key": "D|1HZ100V|INV_HEAD_SHOULDERS|1|1798056900",
+   "sym": "1HZ100V",
+   "name": "Vol 100 (1s)",
+   "dir": 1,
+   "kind": "INV_HEAD_SHOULDERS",
+   "type": "INV HEAD SHOULDERS (long)",
+   "entry": 2348.26,
+   "elo": 2333.553660714286,
+   "ehi": 2362.9663392857146,
+   "sl": 2289.434642857143,
+   "tp1": 2407.0853571428574,
+   "tp2": 2434.63,
+   "from": 1798057800,
+   "sent": 1798058316,
    "status": "OPEN"
   }
  },
