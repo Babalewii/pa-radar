@@ -1412,7 +1412,9 @@
    "tp2": 224610.73597500002,
    "from": 1797951600,
    "sent": 1797954210,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798000440
   },
   "D|frxAUDUSD|WICK|1|1797951600": {
    "key": "D|frxAUDUSD|WICK|1|1797951600",
@@ -1482,7 +1484,8 @@
    "tp2": 1.06692,
    "from": 1797953400,
    "sent": 1797954218,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1797998820
   },
   "D|CRASH300N|SYM_TRIANGLE|1|1797972300": {
    "key": "D|CRASH300N|SYM_TRIANGLE|1|1797972300",
@@ -1519,7 +1522,9 @@
    "tp2": 1.43323,
    "from": 1797973200,
    "sent": 1797973579,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797996060
   },
   "D|JD75|HEAD_SHOULDERS|-1|1797987600": {
    "key": "D|JD75|HEAD_SHOULDERS|-1|1797987600",
@@ -1553,6 +1558,25 @@
    "tp2": 3098.3026600000003,
    "from": 1797988500,
    "sent": 1797988712,
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1797991560
+  },
+  "D|frxXAUUSD|WICK|-1|1798009200": {
+   "key": "D|frxXAUUSD|WICK|-1|1798009200",
+   "sym": "frxXAUUSD",
+   "name": "Gold XAU/USD",
+   "dir": -1,
+   "kind": "WICK",
+   "type": "Daily Wick Fill + 15M Bearish BOS",
+   "entry": 3593.77,
+   "elo": 3588.4465178571427,
+   "ehi": 3599.0934821428573,
+   "sl": 3615.0639285714287,
+   "tp1": 3561.8291071428566,
+   "tp2": 3540.535178571428,
+   "from": 1798010100,
+   "sent": 1798010659,
    "status": "OPEN"
   }
  },
