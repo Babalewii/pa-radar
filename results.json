@@ -1608,7 +1608,9 @@
    "tp2": 17073.60403571429,
    "from": 1798037100,
    "sent": 1798038247,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798089900
   },
   "D|R_100|HEAD_SHOULDERS|-1|1798037100": {
    "key": "D|R_100|HEAD_SHOULDERS|-1|1798037100",
@@ -1684,7 +1686,10 @@
    "tp2": 2434.63,
    "from": 1798057800,
    "sent": 1798058316,
-   "status": "OPEN"
+   "status": "WIN",
+   "r": 1.2341221897748156,
+   "tp1At": 1798087440,
+   "closed": 1798090320
   },
   "D|R_25|RISING_WEDGE|-1|1798071300": {
    "key": "D|R_25|RISING_WEDGE|-1|1798071300",
@@ -1701,7 +1706,9 @@
    "tp2": 2974.75196,
    "from": 1798072200,
    "sent": 1798073323,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798074480
   },
   "D|JD75|WICK|1|1798072200": {
    "key": "D|JD75|WICK|1|1798072200",
@@ -1718,7 +1725,8 @@
    "tp2": 2943.53,
    "from": 1798073100,
    "sent": 1798073326,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1798086360
   },
   "D|cryBTCUSD|RISING_WEDGE|-1|1798072200": {
    "key": "D|cryBTCUSD|RISING_WEDGE|-1|1798072200",
@@ -1735,7 +1743,9 @@
    "tp2": 46269.04133333333,
    "from": 1798073100,
    "sent": 1798073328,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798089480
   }
  },
  "sumDay": 20811
