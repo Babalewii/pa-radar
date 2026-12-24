@@ -1664,7 +1664,10 @@
    "tp2": 30.7,
    "from": 1798038000,
    "sent": 1798038253,
-   "status": "OPEN"
+   "status": "WIN",
+   "r": 1.9461147989066827,
+   "tp1At": 1798063440,
+   "closed": 1798068000
   },
   "D|1HZ100V|INV_HEAD_SHOULDERS|1|1798056900": {
    "key": "D|1HZ100V|INV_HEAD_SHOULDERS|1|1798056900",
@@ -1682,7 +1685,58 @@
    "from": 1798057800,
    "sent": 1798058316,
    "status": "OPEN"
+  },
+  "D|R_25|RISING_WEDGE|-1|1798071300": {
+   "key": "D|R_25|RISING_WEDGE|-1|1798071300",
+   "sym": "R_25",
+   "name": "Volatility 25",
+   "dir": -1,
+   "kind": "RISING_WEDGE",
+   "type": "RISING WEDGE (short)",
+   "entry": 3000.065,
+   "elo": 2997.323528214286,
+   "ehi": 3002.806471785714,
+   "sl": 3011.0308871428574,
+   "tp1": 2989.0991128571427,
+   "tp2": 2974.75196,
+   "from": 1798072200,
+   "sent": 1798073323,
+   "status": "OPEN"
+  },
+  "D|JD75|WICK|1|1798072200": {
+   "key": "D|JD75|WICK|1|1798072200",
+   "sym": "JD75",
+   "name": "Jump 75",
+   "dir": 1,
+   "kind": "WICK",
+   "type": "Daily Wick Fill + 15M Bullish BOS",
+   "entry": 2795.05,
+   "elo": 2784.810892857143,
+   "ehi": 2805.2891071428576,
+   "sl": 2754.0935714285715,
+   "tp1": 2856.484642857143,
+   "tp2": 2943.53,
+   "from": 1798073100,
+   "sent": 1798073326,
+   "status": "OPEN"
+  },
+  "D|cryBTCUSD|RISING_WEDGE|-1|1798072200": {
+   "key": "D|cryBTCUSD|RISING_WEDGE|-1|1798072200",
+   "sym": "cryBTCUSD",
+   "name": "BTC/USD",
+   "dir": -1,
+   "kind": "RISING_WEDGE",
+   "type": "RISING WEDGE (short)",
+   "entry": 47000.804,
+   "elo": 46929.213931547616,
+   "ehi": 47072.39406845238,
+   "sl": 47287.164273809525,
+   "tp1": 46714.44372619047,
+   "tp2": 46269.04133333333,
+   "from": 1798073100,
+   "sent": 1798073328,
+   "status": "OPEN"
   }
  },
- "sumDay": 20810
+ "sumDay": 20811
 }
