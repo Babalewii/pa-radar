@@ -1725,8 +1725,10 @@
    "tp2": 2943.53,
    "from": 1798073100,
    "sent": 1798073326,
-   "status": "OPEN",
-   "tp1At": 1798086360
+   "status": "BE",
+   "tp1At": 1798086360,
+   "r": 0.75,
+   "closed": 1798152240
   },
   "D|cryBTCUSD|RISING_WEDGE|-1|1798072200": {
    "key": "D|cryBTCUSD|RISING_WEDGE|-1|1798072200",
@@ -1782,7 +1784,8 @@
    "tp2": 33.40267857142856,
    "from": 1798122600,
    "sent": 1798123170,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1798144920
   },
   "D|frxGBPUSD|INV_HEAD_SHOULDERS|1|1798121700": {
    "key": "D|frxGBPUSD|INV_HEAD_SHOULDERS|1|1798121700",
@@ -1805,5 +1808,5 @@
    "closed": 1798125300
   }
  },
- "sumDay": 20811
+ "sumDay": 20812
 }
