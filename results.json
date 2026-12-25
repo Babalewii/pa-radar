@@ -1843,7 +1843,10 @@
    "tp2": 118977.29,
    "from": 1798180200,
    "sent": 1798181100,
-   "status": "OPEN"
+   "status": "WIN",
+   "r": 1.2786843079706334,
+   "tp1At": 1798210380,
+   "closed": 1798217760
   },
   "S|BOOM300N|1|559.8450|572.1130|TRIGGERED": {
    "key": "S|BOOM300N|1|559.8450|572.1130|TRIGGERED",
@@ -1877,7 +1880,9 @@
    "tp2": 4938.296,
    "from": 1798208100,
    "sent": 1798208490,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798211160
   },
   "D|1HZ75V|WICK|1|1798207200": {
    "key": "D|1HZ75V|WICK|1|1798207200",
@@ -1894,6 +1899,59 @@
    "tp2": 2966.1107142857136,
    "from": 1798208100,
    "sent": 1798208492,
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798220580
+  },
+  "D|BOOM500|SYM_TRIANGLE|-1|1798227000": {
+   "key": "D|BOOM500|SYM_TRIANGLE|-1|1798227000",
+   "sym": "BOOM500",
+   "name": "Boom 500",
+   "dir": -1,
+   "kind": "SYM_TRIANGLE",
+   "type": "SYM TRIANGLE (short)",
+   "entry": 6430.279,
+   "elo": 6424.698415834167,
+   "ehi": 6435.859584165834,
+   "sl": 6452.601336663336,
+   "tp1": 6407.956663336665,
+   "tp2": 6357.7491818181825,
+   "from": 1798227900,
+   "sent": 1798228830,
+   "status": "OPEN"
+  },
+  "D|JD50|DESC_TRIANGLE|1|1798227000": {
+   "key": "D|JD50|DESC_TRIANGLE|1|1798227000",
+   "sym": "JD50",
+   "name": "Jump 50",
+   "dir": 1,
+   "kind": "DESC_TRIANGLE",
+   "type": "DESC TRIANGLE (long)",
+   "entry": 60499.45,
+   "elo": 60354.01291491596,
+   "ehi": 60644.88708508403,
+   "sl": 59917.701659663864,
+   "tp1": 61081.19834033613,
+   "tp2": 61770.105294117646,
+   "from": 1798227900,
+   "sent": 1798228832,
+   "status": "OPEN"
+  },
+  "D|cryBTCUSD|FALLING_WEDGE|1|1798227000": {
+   "key": "D|cryBTCUSD|FALLING_WEDGE|1|1798227000",
+   "sym": "cryBTCUSD",
+   "name": "BTC/USD",
+   "dir": 1,
+   "kind": "FALLING_WEDGE",
+   "type": "FALLING WEDGE (long)",
+   "entry": 49428.082,
+   "elo": 49380.741517507005,
+   "ehi": 49475.422482493,
+   "sl": 49238.720070028015,
+   "tp1": 49617.44392997199,
+   "tp2": 49911.2485,
+   "from": 1798227900,
+   "sent": 1798228834,
    "status": "OPEN"
   }
  },
