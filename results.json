@@ -1784,8 +1784,10 @@
    "tp2": 33.40267857142856,
    "from": 1798122600,
    "sent": 1798123170,
-   "status": "OPEN",
-   "tp1At": 1798144920
+   "status": "WIN",
+   "tp1At": 1798144920,
+   "r": 2,
+   "closed": 1798182840
   },
   "D|frxGBPUSD|INV_HEAD_SHOULDERS|1|1798121700": {
    "key": "D|frxGBPUSD|INV_HEAD_SHOULDERS|1|1798121700",
@@ -1822,7 +1824,9 @@
    "tp2": 349.55400000000003,
    "from": 1798180200,
    "sent": 1798181098,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798185060
   },
   "D|JD25|DOUBLE_TOP|-1|1798179300": {
    "key": "D|JD25|DOUBLE_TOP|-1|1798179300",
@@ -1856,6 +1860,40 @@
    "tp2": 615.4277960000001,
    "from": 1798180200,
    "sent": 1798181102,
+   "status": "OPEN"
+  },
+  "D|R_10|DOUBLE_TOP|-1|1798207200": {
+   "key": "D|R_10|DOUBLE_TOP|-1|1798207200",
+   "sym": "R_10",
+   "name": "Volatility 10",
+   "dir": -1,
+   "kind": "DOUBLE_TOP",
+   "type": "DOUBLE TOP (short)",
+   "entry": 4949.824,
+   "elo": 4947.731776785714,
+   "ehi": 4951.916223214285,
+   "sl": 4958.192892857142,
+   "tp1": 4941.455107142857,
+   "tp2": 4938.296,
+   "from": 1798208100,
+   "sent": 1798208490,
+   "status": "OPEN"
+  },
+  "D|1HZ75V|WICK|1|1798207200": {
+   "key": "D|1HZ75V|WICK|1|1798207200",
+   "sym": "1HZ75V",
+   "name": "Vol 75 (1s)",
+   "dir": 1,
+   "kind": "WICK",
+   "type": "Daily Wick Fill + 15M Bullish BOS",
+   "entry": 2776.5,
+   "elo": 2757.5389285714286,
+   "ehi": 2795.4610714285714,
+   "sl": 2700.6557142857146,
+   "tp1": 2890.266428571428,
+   "tp2": 2966.1107142857136,
+   "from": 1798208100,
+   "sent": 1798208492,
    "status": "OPEN"
   }
  },
