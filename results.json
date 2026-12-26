@@ -1938,7 +1938,10 @@
    "tp2": 61770.105294117646,
    "from": 1798227900,
    "sent": 1798228832,
-   "status": "OPEN"
+   "status": "BE",
+   "r": 0.5,
+   "tp1At": 1798244160,
+   "closed": 1798249800
   },
   "D|cryBTCUSD|FALLING_WEDGE|1|1798227000": {
    "key": "D|cryBTCUSD|FALLING_WEDGE|1|1798227000",
@@ -1959,7 +1962,24 @@
    "r": 1.775775178441297,
    "tp1At": 1798234020,
    "closed": 1798234680
+  },
+  "D|1HZ100V|DOUBLE_BOTTOM|1|1798258500": {
+   "key": "D|1HZ100V|DOUBLE_BOTTOM|1|1798258500",
+   "sym": "1HZ100V",
+   "name": "Vol 100 (1s)",
+   "dir": 1,
+   "kind": "DOUBLE_BOTTOM",
+   "type": "DOUBLE BOTTOM (long)",
+   "entry": 2600.04,
+   "elo": 2590.915089285714,
+   "ehi": 2609.1649107142857,
+   "sl": 2563.540357142857,
+   "tp1": 2636.539642857143,
+   "tp2": 2647.4300000000003,
+   "from": 1798259400,
+   "sent": 1798259971,
+   "status": "OPEN"
   }
  },
- "sumDay": 20812
+ "sumDay": 20813
 }
