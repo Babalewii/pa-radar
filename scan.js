@@ -179,15 +179,8 @@ res.sigs=sigs.sort((a,b)=>b.t-a.t);return res;}
 
 // ===== DATA =====
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let rid=0;
-function connect(url){return new Promise((res,rej)=>{const ws=new WebSocket(url);ws.pending={};
-const t=setTimeout(()=>{try{ws.close()}catch(e){}rej(new Error("timeout"))},15000);
-ws.onopen=()=>{clearTimeout(t);res(ws)};ws.onerror=()=>{clearTimeout(t);rej(new Error("ws error"))};
-ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}const p=ws.pending[m.req_id];if(p){clearTimeout(p.t);delete ws.pending[m.req_id];p.res(m);}};
-ws.onclose=()=>Object.values(ws.pending).forEach(p=>{clearTimeout(p.t);p.rej(new Error("closed"))});});}
-function request(ws,pl){return new Promise((res,rej)=>{const id=++rid,t=setTimeout(()=>{delete ws.pending[id];rej(new Error("timeout"))},TIMEOUT);
-ws.pending[id]={res,rej,t};ws.send(JSON.stringify({...pl,req_id:id}));});}
-async function getC(ws,sym,tf,cnt){const m=await request(ws,{ticks_history:sym,style:"candles",granularity:G[tf],count:cnt||N[tf],end:"latest"});
-if(!m.candles)throw new Error((m.error&&m.error.message)||"no data");return m.candles.map(x=>({o:+x.open,h:+x.high,l:+x.low,c:+x.close,t:x.epoch}));}
+const CT=require("./ctrader");
+const getC=(ws,sym,tf,cnt)=>CT.getC(ws,sym,tf,cnt||N[tf]);
 async function trigger(ws,sym,dir){for(const tf of["M5","M1"]){await sleep(DELAY);const c=(await getC(ws,sym,tf)).slice(0,-1),st=structure(c,2),e=st.evs[st.evs.length-1];
 if(e&&e.dir===dir&&c.length-1-e.i<=3)return{tf,type:e.type};}return null;}
 
@@ -224,8 +217,7 @@ if(up(k,s.tp1)){t1=k.t;if(up(k,s.tp2))return{status:"WIN",r:.5*rr1+.5*rr2,tp1At:
 else{if(dn(k,s.entry))return{status:"BE",r:.5*rr1,tp1At:t1,closed:k.t};if(up(k,s.tp2))return{status:"WIN",r:.5*rr1+.5*rr2,tp1At:t1,closed:k.t};}}
 if(now-s.from>=EXPIRE&&last){const m=(last.c-s.entry)*d/rk;return{status:"EXPIRED",r:t1?.5*rr1+.5*m:m,tp1At:t1||undefined,closed:s.from+EXPIRE};}
 return{status:"OPEN",tp1At:t1||undefined};}
-async function getSince(ws,sym,from){const m=await request(ws,{ticks_history:sym,style:"candles",granularity:60,start:from,end:"latest",count:5000});
-if(!m.candles)throw new Error((m.error&&m.error.message)||"no data");return m.candles.map(x=>({o:+x.open,h:+x.high,l:+x.low,c:+x.close,t:x.epoch}));}
+const getSince=CT.getSince;
 async function trackOpen(ws){const done=[];
 for(const s of Object.values(RS.sigs).filter(q=>q.status==="OPEN")){try{await sleep(DELAY);const j=judge(s,await getSince(ws,s.sym,s.from),Date.now()/1000);
 Object.assign(s,j);if(j.status!=="OPEN")done.push(s);}catch(e){if(e.message==="closed"||e.message==="timeout")break;console.log("track skip",s.sym,e.message);}}
@@ -317,7 +309,7 @@ if(dd)collectDaily(sym,dd,m,out);
 if(a){if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir);if(tg){a.stage="TRIGGERED";a.tg=tg;a.sc+=3;}}
 a.name=nm(sym);a.time=new Date().toISOString().slice(11,16)+" UTC";collectScan(sym,a,m,out);}}
 
-async function scanAll(ws){const out=[];await discover(ws);
+async function scanAll(ws){const out=[];await CT.discover(ws,WATCH,OPEN,{V,BC,SJ,SY});
 const syms=Object.keys(WATCH).filter(s=>OPEN[s]!==false);let i=0,fatal=null,ok=0;
 async function worker(){while(!fatal){const sym=syms[i++];if(!sym)return;
 try{await scanSymbol(ws,sym,out);ok++;}catch(e){if(e.message==="closed"||e.message==="timeout"){fatal=e;return;}console.log("skip",sym,e.message);}}}
@@ -346,8 +338,8 @@ if(process.env.TEST_ALERT){if(!TG_TOKEN||!TG_CHAT){console.log("Set the TG_TOKEN
 const ok=await tgSend("✅ <b>Synthetic PA Radar</b> server scanner is connected.",null);console.log(ok?"Test message sent.":"Test message failed.");process.exit(ok?0:1);}
 if(!DRY&&(!TG_TOKEN||!TG_CHAT)){console.log("Missing TG_TOKEN or TG_CHAT secret.");process.exit(1);}
 let ws=null;
-for(let a=0;a<ENDPOINTS.length*2&&!ws;a++){try{ws=await connect(ENDPOINTS[a%ENDPOINTS.length]);}catch(e){console.log("connect failed:",e.message);await sleep(2000);}}
-if(!ws){console.log("Could not connect to Deriv.");process.exit(1);}
+for(let a=0;a<3&&!ws;a++){try{ws=await CT.connect();}catch(e){console.log("connect failed:",e.message);await sleep(2000);}}
+if(!ws){console.log("Could not connect to cTrader.");process.exit(1);}
 let out=[];try{out=await scanAll(ws);}catch(e){console.log("scan error:",e.message);}
 let done=[];try{done=await trackOpen(ws);}catch(e){console.log("track error:",e.message);}
 try{ws.close();}catch(e){}
