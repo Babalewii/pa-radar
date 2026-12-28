@@ -2154,7 +2154,10 @@
    "tp2": 6052.534615384616,
    "from": 1798393500,
    "sent": 1798394579,
-   "status": "OPEN"
+   "status": "WIN",
+   "r": 1.1656708434389074,
+   "tp1At": 1798444680,
+   "closed": 1798445880
   },
   "D|Volatility 120 (1s) Index|RISING_WEDGE|-1|1798392600": {
    "key": "D|Volatility 120 (1s) Index|RISING_WEDGE|-1|1798392600",
@@ -2230,8 +2233,10 @@
    "tp2": 3066.221,
    "from": 1798393500,
    "sent": 1798394587,
-   "status": "OPEN",
-   "tp1At": 1798394460
+   "status": "WIN",
+   "tp1At": 1798394460,
+   "r": 3.0400817353033003,
+   "closed": 1798423680
   },
   "D|R_100|DESC_TRIANGLE|1|1798392600": {
    "key": "D|R_100|DESC_TRIANGLE|1|1798392600",
@@ -2421,8 +2426,10 @@
    "tp2": 2533.6699999999996,
    "from": 1798408800,
    "sent": 1798409245,
-   "status": "OPEN",
-   "tp1At": 1798418100
+   "status": "WIN",
+   "tp1At": 1798418100,
+   "r": 1.4517449904528859,
+   "closed": 1798428300
   },
   "D|Step Index 10000|WICK|-1|1798407900": {
    "key": "D|Step Index 10000|WICK|-1|1798407900",
@@ -2475,7 +2482,9 @@
    "tp2": 50961.39565217391,
    "from": 1798423200,
    "sent": 1798423666,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798436520
   },
   "D|Skew Step Index 5 Up|INSIDE|1|1798422300": {
    "key": "D|Skew Step Index 5 Up|INSIDE|1|1798422300",
@@ -2492,7 +2501,9 @@
    "tp2": 11511.80535714286,
    "from": 1798423200,
    "sent": 1798423668,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798440060
   },
   "D|JD75|SYM_TRIANGLE|-1|1798422300": {
    "key": "D|JD75|SYM_TRIANGLE|-1|1798422300",
@@ -2509,7 +2520,9 @@
    "tp2": 2769.2299999999996,
    "from": 1798423200,
    "sent": 1798423670,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798425840
   },
   "D|Boom 250 Index|RISING_WEDGE|-1|1798422300": {
    "key": "D|Boom 250 Index|RISING_WEDGE|-1|1798422300",
@@ -2526,7 +2539,8 @@
    "tp2": 99776.18192592594,
    "from": 1798423200,
    "sent": 1798423671,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1798428240
   },
   "D|R_75|DOUBLE_BOTTOM|1|1798422300": {
    "key": "D|R_75|DOUBLE_BOTTOM|1|1798422300",
@@ -2543,7 +2557,10 @@
    "tp2": 44001.33,
    "from": 1798423200,
    "sent": 1798423673,
-   "status": "OPEN"
+   "status": "BE",
+   "r": 0.5,
+   "tp1At": 1798424400,
+   "closed": 1798432080
   },
   "D|BOOM1000|SYM_TRIANGLE|-1|1798422300": {
    "key": "D|BOOM1000|SYM_TRIANGLE|-1|1798422300",
@@ -2560,6 +2577,162 @@
    "tp2": 16039.944276923075,
    "from": 1798423200,
    "sent": 1798423675,
+   "status": "BE",
+   "r": 0.5,
+   "tp1At": 1798426680,
+   "closed": 1798432920
+  },
+  "D|Multi Step 3 Index|ASC_TRIANGLE|1|1798449300": {
+   "key": "D|Multi Step 3 Index|ASC_TRIANGLE|1|1798449300",
+   "sym": "Multi Step 3 Index",
+   "name": "Multi Step 3 Index",
+   "dir": 1,
+   "kind": "ASC_TRIANGLE",
+   "type": "ASC TRIANGLE (long)",
+   "entry": 10293.8,
+   "elo": 10290.557418154762,
+   "ehi": 10297.042581845237,
+   "sl": 10280.829672619047,
+   "tp1": 10306.770327380951,
+   "tp2": 10312.037499999999,
+   "from": 1798450200,
+   "sent": 1798451118,
+   "status": "OPEN"
+  },
+  "D|Multi Step 2 Index|FALLING_WEDGE|1|1798449300": {
+   "key": "D|Multi Step 2 Index|FALLING_WEDGE|1|1798449300",
+   "sym": "Multi Step 2 Index",
+   "name": "Multi Step 2 Index",
+   "dir": 1,
+   "kind": "FALLING_WEDGE",
+   "type": "FALLING WEDGE (long)",
+   "entry": 11795.27,
+   "elo": 11792.924365079365,
+   "ehi": 11797.615634920636,
+   "sl": 11785.88746031746,
+   "tp1": 11804.65253968254,
+   "tp2": 11819.67,
+   "from": 1798450200,
+   "sent": 1798451120,
+   "status": "OPEN"
+  },
+  "D|Skew Step Index 5 Down|INSIDE|-1|1798449300": {
+   "key": "D|Skew Step Index 5 Down|INSIDE|-1|1798449300",
+   "sym": "Skew Step Index 5 Down",
+   "name": "Skew Step Index 5 Down",
+   "dir": -1,
+   "kind": "INSIDE",
+   "type": "Inside Bar Breakout (short)",
+   "entry": 11648.6,
+   "elo": 11629.301785714286,
+   "ehi": 11667.898214285715,
+   "sl": 11725.792857142857,
+   "tp1": 11532.810714285715,
+   "tp2": 11455.61785714286,
+   "from": 1798450200,
+   "sent": 1798451122,
+   "status": "OPEN"
+  },
+  "D|JD50|RISING_CHANNEL|-1|1798449300": {
+   "key": "D|JD50|RISING_CHANNEL|-1|1798449300",
+   "sym": "JD50",
+   "name": "Jump 50 Index",
+   "dir": -1,
+   "kind": "RISING_CHANNEL",
+   "type": "RISING CHANNEL (short)",
+   "entry": 62096.04,
+   "elo": 61950.93725111607,
+   "ehi": 62241.14274888393,
+   "sl": 62676.45099553572,
+   "tp1": 61515.62900446428,
+   "tp2": 61054.68718750001,
+   "from": 1798450200,
+   "sent": 1798451125,
+   "status": "OPEN"
+  },
+  "D|Skew Step Index 4 Up|INSIDE|-1|1798449300": {
+   "key": "D|Skew Step Index 4 Up|INSIDE|-1|1798449300",
+   "sym": "Skew Step Index 4 Up",
+   "name": "Skew Step Index 4 Up",
+   "dir": -1,
+   "kind": "INSIDE",
+   "type": "Inside Bar Breakout (short)",
+   "entry": 12369.6,
+   "elo": 12356.07767857143,
+   "ehi": 12383.122321428571,
+   "sl": 12423.689285714287,
+   "tp1": 12288.466071428571,
+   "tp2": 12234.376785714285,
+   "from": 1798450200,
+   "sent": 1798451127,
+   "status": "OPEN"
+  },
+  "D|Crash 1100 Index|SYM_TRIANGLE|1|1798449300": {
+   "key": "D|Crash 1100 Index|SYM_TRIANGLE|1|1798449300",
+   "sym": "Crash 1100 Index",
+   "name": "Crash 1100 Index",
+   "dir": 1,
+   "kind": "SYM_TRIANGLE",
+   "type": "SYM TRIANGLE (long)",
+   "entry": 100694.488,
+   "elo": 100670.06624101922,
+   "ehi": 100718.90975898078,
+   "sl": 100596.80096407686,
+   "tp1": 100792.17503592314,
+   "tp2": 100945.2724736842,
+   "from": 1798450200,
+   "sent": 1798451129,
+   "status": "OPEN"
+  },
+  "D|DEX 600 UP Index|FALLING_CHANNEL|1|1798449300": {
+   "key": "D|DEX 600 UP Index|FALLING_CHANNEL|1|1798449300",
+   "sym": "DEX 600 UP Index",
+   "name": "DEX 600 UP Index",
+   "dir": 1,
+   "kind": "FALLING_CHANNEL",
+   "type": "FALLING CHANNEL (long)",
+   "entry": 2759.76,
+   "elo": 2752.9880303668656,
+   "ehi": 2766.531969633135,
+   "sl": 2732.672121467462,
+   "tp1": 2786.8478785325383,
+   "tp2": 2794.146206896552,
+   "from": 1798450200,
+   "sent": 1798451131,
+   "status": "OPEN"
+  },
+  "D|Boom 900 Index|DESC_TRIANGLE|1|1798449300": {
+   "key": "D|Boom 900 Index|DESC_TRIANGLE|1|1798449300",
+   "sym": "Boom 900 Index",
+   "name": "Boom 900 Index",
+   "dir": 1,
+   "kind": "DESC_TRIANGLE",
+   "type": "DESC TRIANGLE (long)",
+   "entry": 9200.964,
+   "elo": 9196.927165966386,
+   "ehi": 9205.000834033614,
+   "sl": 9184.816663865546,
+   "tp1": 9217.111336134454,
+   "tp2": 9268.296,
+   "from": 1798450200,
+   "sent": 1798451133,
+   "status": "OPEN"
+  },
+  "D|Boom 200 Index|RECTANGLE|1|1798450200": {
+   "key": "D|Boom 200 Index|RECTANGLE|1|1798450200",
+   "sym": "Boom 200 Index",
+   "name": "Boom 200 Index",
+   "dir": 1,
+   "kind": "RECTANGLE",
+   "type": "RECTANGLE (long)",
+   "entry": 102960.556,
+   "elo": 102942.27814880952,
+   "ehi": 102978.83385119047,
+   "sl": 102887.44459523809,
+   "tp1": 103033.6674047619,
+   "tp2": 103060.23942857141,
+   "from": 1798451100,
+   "sent": 1798451135,
    "status": "OPEN"
   }
  },
