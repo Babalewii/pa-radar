@@ -39,7 +39,7 @@ jobs:
           restore-keys: pa-radar-state-
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --ignore-scripts
 
       - name: Run scanner
         env:
