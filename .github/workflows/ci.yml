@@ -22,7 +22,7 @@ jobs:
           const fs = require('fs');
           const vm = require('vm');
           const html = fs.readFileSync('index.html','utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
           if (!scripts.length) throw new Error('No inline browser scripts found');
           scripts.forEach((src,i)=>new vm.Script(src,{filename:'index-inline-'+i+'.js'}));
           NODE
