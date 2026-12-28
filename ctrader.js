@@ -20,8 +20,14 @@ ws.onmessage=e=>{const m=JSON.parse(e.data),p=ws.pending[m.clientMsgId];if(!p)re
 if(m.payloadType===2142||m.payloadType===50)p.rej(new Error(m.payload.description||m.payload.errorCode));else p.res(m.payload);};
 ws.onclose=()=>{clearInterval(ws.beat);Object.values(ws.pending).forEach(p=>{clearTimeout(p.t);p.rej(new Error("closed"))});};});}
 
-const account=()=>+E.CTRADER_ACCOUNT_ID;
-async function connect(){const ws=await open();
+const account=()=>Number(E.CTRADER_ACCOUNT_ID);
+function validateConfig(){
+ const required=["CTRADER_CLIENT_ID","CTRADER_CLIENT_SECRET","CTRADER_ACCESS_TOKEN","CTRADER_ACCOUNT_ID"];
+ const missing=required.filter(k=>!E[k]||!String(E[k]).trim());
+ if(missing.length)throw new Error("Missing required cTrader environment variables: "+missing.join(", "));
+ if(!Number.isSafeInteger(account())||account()<=0)throw new Error("CTRADER_ACCOUNT_ID must be a positive integer.");
+}
+async function connect(){validateConfig();const ws=await open();
 await send(ws,2100,{clientId:E.CTRADER_CLIENT_ID,clientSecret:E.CTRADER_CLIENT_SECRET});
 await send(ws,2102,{ctidTraderAccountId:account(),accessToken:E.CTRADER_ACCESS_TOKEN});
 ws.beat=setInterval(()=>ws.send(JSON.stringify({payloadType:51,payload:{}})),10000);return ws;}
