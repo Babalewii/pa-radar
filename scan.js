@@ -341,7 +341,7 @@ function collectScan(sym,a,m,out){if(!STAGES.includes(a.stage))return;const rk=M
 out.push({key:"S|"+sym+"|"+a.dir+"|"+a.z.lo.toPrecision(7)+"|"+a.z.hi.toPrecision(7)+"|"+a.stage,sym,from:m[m.length-1].t,m,r:{kind:"SCAN",dir:a.dir,name:a.name,entry:a.entry,sl:a.sl,tp1:a.t1,tp2:a.t2,tp1s:"",t:m[m.length-1].t,
 rr1:Math.abs(a.t1-a.entry)/rk,rr2:Math.abs(a.t2-a.entry)/rk,type:"Scanner · "+a.stage+" · "+a.z.kinds.join(" + ")+" ("+(a.rev?"reversal":"continuation")+")",
 sub:"M15 zone "+fx(a.z.lo)+" - "+fx(a.z.hi)+" · "+a.time,
-extra:(a.tg?"Trigger: "+a.tg.tf+" "+a.tg.type:"Armed, waiting for M1/M5 trigger")+" · POI "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}}});}
+extra:(a.tg?"Trigger: M5 "+a.tg.m5.type+" + M1 "+a.tg.m1.type:"Armed, waiting for M1/M5 trigger")+" · POI "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}}});}
 
 async function scanSymbol(ws,sym,out){const s={};
 s.h4=await getC(ws,sym,"H4");await sleep(DELAY);s.h1=await getC(ws,sym,"H1");await sleep(DELAY);
@@ -385,13 +385,14 @@ if(!DRY&&(!TG_TOKEN||!TG_CHAT)){console.log("Missing TG_TOKEN or TG_CHAT secret.
 let ws=null;
 for(let a=0;a<3&&!ws;a++){try{ws=await CT.connect();}catch(e){console.log("connect failed:",e.message);await sleep(2000);}}
 if(!ws){console.log("Could not connect to cTrader.");process.exit(1);}
-let out=[];try{out=await scanAll(ws);}catch(e){console.log("scan error:",e.message);}
-let done=[];try{done=await trackOpen(ws);}catch(e){console.log("track error:",e.message);}
+let out=[],scanFailed=false,trackFailed=false;
+try{out=await scanAll(ws);}catch(e){scanFailed=true;console.error("scan error:",e.stack||e.message);}
+let done=[];
+try{done=await trackOpen(ws);}catch(e){trackFailed=true;console.error("track error:",e.stack||e.message);}
 try{ws.close();}catch(e){}
-await sendAll(out);
-if(!DRY)await report(done);
+if(!scanFailed){await sendAll(out);if(!DRY)await report(done);}
 if(!DRY){saveState();saveRes();}
-process.exit(0);}
+if(scanFailed||trackFailed)process.exitCode=1;}
 
 if(require.main===module){setTimeout(()=>{console.log("Run timed out.");process.exit(1);},7*60*1000).unref();
 main().catch(e=>{console.log("fatal:",e.message);process.exit(1);});}
