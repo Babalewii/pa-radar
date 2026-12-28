@@ -1,0 +1,41 @@
+# Synthetic PA Radar
+
+## Deployment model
+
+This repository has two separate runtime paths:
+
+- **Browser dashboard:** static site in `index.html`; it connects directly to Deriv public market-data WebSockets. Publish the repository with GitHub Pages (Settings → Pages → Deploy from branch → `main` → `/ (root)`) after merging the reviewed PR.
+- **Scheduled Telegram scanner:** `scan.js` runs from GitHub Actions every 10 minutes and reads market data through the cTrader Open API. It is independent of the browser data feed. A signal seen in the dashboard may therefore differ from a server alert until feed parity is deliberately implemented.
+
+## Required GitHub Actions secrets
+
+Configure these under Settings → Secrets and variables → Actions → Repository secrets:
+
+- `TG_TOKEN`: Telegram bot token.
+- `TG_CHAT`: destination chat/channel ID.
+- `CTRADER_CLIENT_ID`: cTrader Open API application client ID.
+- `CTRADER_CLIENT_SECRET`: cTrader Open API application secret.
+- `CTRADER_ACCESS_TOKEN`: valid cTrader OAuth access token.
+- `CTRADER_ACCOUNT_ID`: numeric cTrader account ID authorized by that token.
+
+The cTrader endpoint defaults to the **demo** environment (`wss://demo.ctraderapi.com:5036`). Do not change to a live endpoint until the account, symbol mapping, market data and alert outcomes have been verified in demo. Access tokens expire; refresh and replace the repository secret when required. Never put credentials in source files, commits, browser code, or issue comments.
+
+Optional Actions variables:
+- `ALERT_STAGES`: defaults to `TRIGGERED`.
+- `ENTRY_ZONE`: entry zone half-width in R; defaults to `0.25`.
+
+## First deployment checklist
+
+1. Merge the reviewed PR only after all CI checks pass.
+2. Add the required secrets above.
+3. Enable GitHub Actions and allow workflow write access if the scanner is expected to commit `results.json`.
+4. Run **Actions → PA Radar scan → Run workflow** with `test=true` to test Telegram delivery.
+5. Run a normal scan with `DRY_RUN=1` locally only if using a trusted environment; never add secrets to a phone screenshot or public log.
+6. Confirm the scheduled scanner completes, discovers the expected cTrader symbols, and writes results without API/auth errors.
+7. Enable GitHub Pages for the dashboard and verify it on mobile.
+
+## Validation and limitations
+
+CI validates Node syntax, the embedded browser JavaScript syntax, and unit tests. Passing CI does **not** prove profitable performance, correct broker symbol coverage, real-time feed parity, Telegram delivery, or cTrader credentials. Run demo observation and out-of-sample performance validation before relying on alerts.
+
+The radar is an analysis/alerting tool. It does not place orders. Scores are confluence ranks, not win probabilities or guarantees.

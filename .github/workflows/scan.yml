@@ -41,6 +41,20 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Validate required secrets
+        if: ${{ !inputs.test }}
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+          CTRADER_CLIENT_ID: ${{ secrets.CTRADER_CLIENT_ID }}
+          CTRADER_CLIENT_SECRET: ${{ secrets.CTRADER_CLIENT_SECRET }}
+          CTRADER_ACCESS_TOKEN: ${{ secrets.CTRADER_ACCESS_TOKEN }}
+          CTRADER_ACCOUNT_ID: ${{ secrets.CTRADER_ACCOUNT_ID }}
+        run: |
+          for key in TG_TOKEN TG_CHAT CTRADER_CLIENT_ID CTRADER_CLIENT_SECRET CTRADER_ACCESS_TOKEN CTRADER_ACCOUNT_ID; do
+            if [ -z "${!key}" ]; then echo "::error::Missing required repository secret: $key"; exit 1; fi
+          done
+
       - name: Run scanner
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}

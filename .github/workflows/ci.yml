@@ -1,0 +1,28 @@
+name: Radar CI
+on:
+  push:
+    branches: [main, 'upgrade/**']
+  pull_request:
+    branches: [main]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check scan.js
+      - run: node --check ctrader.js
+      - run: npm install
+      - run: npm test
+      - name: Check embedded browser JavaScript
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('index.html','utf8');
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+          if (!scripts.length) throw new Error('No inline browser scripts found');
+          scripts.forEach((src,i)=>new vm.Script(src,{filename:'index-inline-'+i+'.js'}));
+          NODE
