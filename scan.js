@@ -66,6 +66,33 @@ if(!H||!L||H.p<=L.p)return null;return{hi:H.p,lo:L.p,eq:(H.p+L.p)/2};}
 function pat(c,d){const k=c[c.length-1],p=c[c.length-2],b=Math.abs(k.c-k.o),r=k.h-k.l,u=k.h-Math.max(k.o,k.c),l=Math.min(k.o,k.c)-k.l;if(!r)return 0;
 if(d===1)return((l>=2.5*b&&u<=.15*r)||(p.c<p.o&&k.c>k.o&&b>.5*r&&k.o<=p.c&&k.c>=p.o))?1:0;
 return((u>=2.5*b&&l<=.15*r)||(p.c>p.o&&k.c<k.o&&b>.5*r&&k.o>=p.c&&k.c<=p.o))?1:0;}
+
+function entrySequence(c,dir,z){
+ if(!c||c.length<24)return null;
+ const a=atr(c,14),st=structure(c,2),events=st.evs.filter(e=>e.dir===dir&&e.i>=Math.max(0,c.length-24));
+ for(let q=events.length-1;q>=0;q--){
+  const e=events[q];let disp=-1;
+  for(let i=e.i-1;i>=Math.max(0,e.i-8);i--){const k=c[i],r=k.h-k.l,b=Math.abs(k.c-k.o);
+   if(r>0&&(b/r)>=.60&&r>=1.20*a&&(k.c-k.o)*dir>0){disp=i;break;}}
+  if(disp<0)continue;
+  for(let i=e.i+1;i<c.length;i++){const k=c[i],touch=k.l<=z.hi&&k.h>=z.lo;
+   if(touch&&(k.c-k.o)*dir>0&&((k.c-z.lo)*dir>=0||(k.c-z.hi)*dir>=0))
+    return{type:e.type,displacementAt:c[disp].t,breakAt:c[e.i].t,retestAt:k.t};
+  }
+ }
+ return null;
+}
+function scoreSetup(c,dir,z,h4,pdOK,s15,entryOK,rr){
+ const kinds=z.kinds||[],liq=kinds.some(k=>["BSL","SSL","PDH","PDL","PWH","PWL"].includes(k))?20:0;
+ const recentSweep=s15.S.slice(-10).some((x,i,arr)=>i>0&&x.t===arr[i-1].t&&false);
+ const ev=s15.evs.slice(-8).some(e=>e.dir===dir);
+ const struct=ev?20:0;
+ const poi=(z.fresh?10:5)+(kinds.some(k=>["OB","FVG","BRK","MIT","DEMAND","SUPPLY"].includes(k))?5:0);
+ const disp=c.slice(-12).some(k=>{const r=k.h-k.l;return r>0&&Math.abs(k.c-k.o)/r>=.60&&r>=1.20*atr(c,14)&&(k.c-k.o)*dir>0;})?10:0;
+ const htf=20;
+ const entry=entryOK?10:0, risk=rr>=2?5:0;
+ return{score:htf+liq+struct+poi+disp+entry+risk,components:{htf,liquidity:liq,structure:struct,poi,displacement:disp,entry,risk}};
+}
 function analyze(s,m15){const h4=h4Info(s.h4),h1st=structure(s.h1.slice(0,-1),2),pd=pdInfo(s.h1),c=m15.slice(0,-1);
 if(!pd||!h4.tr||!h1st.tr||c.length<30)return null;
 const s15=structure(c,3),m15dir=s15.tr;if(!(h4.tr===h1st.tr&&m15dir===h4.tr))return null;
@@ -74,14 +101,17 @@ const fib=dir===1?[pd.hi-.786*R,pd.hi-.5*R]:[pd.lo+.5*R,pd.lo+.786*R];
 const pdOK=dir===1?p<pd.eq:p>pd.eq;let best=null;
 for(const z of Z){if(z.dir!==dir)continue;const inz=p>=z.lo&&p<=z.hi,dist=inz?0:Math.min(Math.abs(p-z.lo),Math.abs(p-z.hi));
 if(!inz&&(dist>1.5*a||(dir===1?p<z.lo:p>z.hi)))continue;
-const sc=2+(pdOK?2:0)+(z.kinds.length-1)+(z.fresh?1:0)+(z.hi>=fib[0]&&z.lo<=fib[1]?2:0)+pat(c,dir)+(h4.state==="CONTINUATION"?1:0)+2;
+const sc=(z.kinds.length-1)+(z.fresh?1:0)+(z.hi>=fib[0]&&z.lo<=fib[1]?2:0)+pat(c,dir)+(h4.state==="CONTINUATION"?1:0);
 if(!best||sc>best.sc||(sc===best.sc&&dist<best.dist))best={z,sc,dist,inz};}
 if(!best)return null;
 const z=best.z,h=z.hi-z.lo,sl=dir===1?z.lo-.15*h-.1*a:z.hi+.15*h+.1*a,risk=Math.abs(p-sl);
 let t1=dir===1?pd.hi+.272*R:pd.lo-.272*R,t2=dir===1?pd.hi+.618*R:pd.lo-.618*R;
 if((t1-p)*dir<risk)t1=p+dir*1.5*risk;if((t2-p)*dir<=(t1-p)*dir)t2=p+dir*2.5*risk;
+const rr=Math.abs(t2-p)/risk,base=scoreSetup(c,dir,z,h4,pdOK,s15,false,rr);
 const last=s15.evs[s15.evs.length-1],rev=z.kinds.includes("QM")||h4.state==="REVERSAL"||!!(last&&last.type==="CHOCH"&&c.length-last.i<20);
-return{dir,z,sc:best.sc,stage:best.inz&&pdOK?"ARMED":"WATCHING",entry:p,sl,t1,t2,rev,h4,pdOK,h1dir:h1st.tr,m15dir,poiScore:Math.min(100,Math.round(best.sc/14*100))};}
+return{dir,z,sc:base.score,score:base.score,components:base.components,stage:best.inz&&pdOK?"ARMED":"WATCHING",entry:p,sl,t1,t2,rev,h4,pdOK,h1dir:h1st.tr,m15dir,poiScore:base.score};
+}
+
 function poiLevels(s){const out=[],d=s.d1&&s.d1.length>1?s.d1[s.d1.length-2]:null,w=s.w1&&s.w1.length>1?s.w1[s.w1.length-2]:null;
 if(d)out.push({p:d.l,dir:1,kind:"PDL"},{p:d.h,dir:-1,kind:"PDH"});
 if(w)out.push({p:w.l,dir:1,kind:"PWL"},{p:w.h,dir:-1,kind:"PWH"});return out;}
@@ -181,8 +211,7 @@ res.sigs=sigs.sort((a,b)=>b.t-a.t);return res;}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let rid=0;
 const CT=require("./ctrader");
 const getC=(ws,sym,tf,cnt)=>CT.getC(ws,sym,tf,cnt||N[tf]);
-async function trigger(ws,sym,dir){for(const tf of["M5","M1"]){await sleep(DELAY);const c=(await getC(ws,sym,tf)).slice(0,-1),st=structure(c,2),e=st.evs[st.evs.length-1];
-if(e&&e.dir===dir&&c.length-1-e.i<=3)return{tf,type:e.type};}return null;}
+async function trigger(ws,sym,dir,z,fetchCandles){const out={};for(const tf of["M5","M1"]){await sleep(DELAY);const c=(await getC(ws,sym,tf)).slice(0,-1);const q=entrySequence(c,dir,z);if(!q)return null;out[tf]=q;}return{type:"DISPLACEMENT → BOS/CHoCH → POI RETEST",m5:out.M5,m1:out.M1};}
 
 // ===== SERVER GLUE (Telegram alerts, state, scan loop) =====
 const TG_TOKEN=process.env.TG_TOKEN||"",TG_CHAT=process.env.TG_CHAT||"",DRY=!!process.env.DRY_RUN;
@@ -306,8 +335,8 @@ const m=await getC(ws,sym,"M15");await sleep(DELAY);
 let a=null;try{a=analyze(s,m);}catch(e){console.log("analyze error",sym,e.message);}
 let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){console.log("daily error",sym,e.message);}
 if(dd)collectDaily(sym,dd,m,out);
-if(a){if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir);if(tg){a.stage="TRIGGERED";a.tg=tg;a.sc+=3;}}
-a.name=nm(sym);a.time=new Date().toISOString().slice(11,16)+" UTC";collectScan(sym,a,m,out);}}
+if(a){if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir,a.z);if(tg){a.stage="TRIGGERED";a.tg=tg;a.components.entry=10;a.score=Math.min(100,a.score+10);a.sc=a.score; a.poiScore=a.score;}}
+if(a.score>=70){a.name=nm(sym);a.time=new Date().toISOString().slice(11,16)+" UTC";collectScan(sym,a,m,out);}}}
 
 async function scanAll(ws){const out=[];await CT.discover(ws,WATCH,OPEN,{V,BC,SJ,SY});
 const syms=Object.keys(WATCH).filter(s=>OPEN[s]!==false);let i=0,fatal=null,ok=0;
