@@ -395,4 +395,4 @@ process.exit(0);}
 
 if(require.main===module){setTimeout(()=>{console.log("Run timed out.");process.exit(1);},7*60*1000).unref();
 main().catch(e=>{console.log("fatal:",e.message);process.exit(1);});}
-module.exports={judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
+module.exports={judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,entrySequence,scoreSetup,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
