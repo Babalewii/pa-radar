@@ -2171,8 +2171,10 @@
    "tp2": 98792.98426666667,
    "from": 1798393500,
    "sent": 1798394581,
-   "status": "OPEN",
-   "tp1At": 1798402500
+   "status": "BE",
+   "tp1At": 1798402500,
+   "r": 0.5,
+   "closed": 1798413960
   },
   "D|Boom 600 Index|RISING_CHANNEL|-1|1798392600": {
    "key": "D|Boom 600 Index|RISING_CHANNEL|-1|1798392600",
@@ -2189,7 +2191,9 @@
    "tp2": 5597.111714285714,
    "from": 1798393500,
    "sent": 1798394583,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798414380
   },
   "D|1HZ75V|FALLING_WEDGE|1|1798392600": {
    "key": "D|1HZ75V|FALLING_WEDGE|1|1798392600",
@@ -2359,7 +2363,9 @@
    "tp2": 82444.24127777778,
    "from": 1798394400,
    "sent": 1798394603,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798421400
   },
   "D|R_50|FALLING_WEDGE|1|1798393500": {
    "key": "D|R_50|FALLING_WEDGE|1|1798393500",
@@ -2415,7 +2421,8 @@
    "tp2": 2533.6699999999996,
    "from": 1798408800,
    "sent": 1798409245,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1798418100
   },
   "D|Step Index 10000|WICK|-1|1798407900": {
    "key": "D|Step Index 10000|WICK|-1|1798407900",
@@ -2449,8 +2456,112 @@
    "tp2": 10420.9431,
    "from": 1798408800,
    "sent": 1798409249,
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798411680
+  },
+  "D|Range Break 100 Index|ASC_TRIANGLE|-1|1798422300": {
+   "key": "D|Range Break 100 Index|ASC_TRIANGLE|-1|1798422300",
+   "sym": "Range Break 100 Index",
+   "name": "Range Break 100 Index",
+   "dir": -1,
+   "kind": "ASC_TRIANGLE",
+   "type": "ASC TRIANGLE (short)",
+   "entry": 51133.7,
+   "elo": 51119.43645871391,
+   "ehi": 51147.96354128608,
+   "sl": 51190.75416514432,
+   "tp1": 51076.64583485568,
+   "tp2": 50961.39565217391,
+   "from": 1798423200,
+   "sent": 1798423666,
+   "status": "OPEN"
+  },
+  "D|Skew Step Index 5 Up|INSIDE|1|1798422300": {
+   "key": "D|Skew Step Index 5 Up|INSIDE|1|1798422300",
+   "sym": "Skew Step Index 5 Up",
+   "name": "Skew Step Index 5 Up",
+   "dir": 1,
+   "kind": "INSIDE",
+   "type": "Inside Bar Breakout (long)",
+   "entry": 11330.1,
+   "elo": 11311.929464285715,
+   "ehi": 11348.270535714286,
+   "sl": 11257.417857142857,
+   "tp1": 11439.123214285715,
+   "tp2": 11511.80535714286,
+   "from": 1798423200,
+   "sent": 1798423668,
+   "status": "OPEN"
+  },
+  "D|JD75|SYM_TRIANGLE|-1|1798422300": {
+   "key": "D|JD75|SYM_TRIANGLE|-1|1798422300",
+   "sym": "JD75",
+   "name": "Jump 75 Index",
+   "dir": -1,
+   "kind": "SYM_TRIANGLE",
+   "type": "SYM TRIANGLE (short)",
+   "entry": 2849.7,
+   "elo": 2841.234776785714,
+   "ehi": 2858.1652232142856,
+   "sl": 2883.560892857143,
+   "tp1": 2815.839107142857,
+   "tp2": 2769.2299999999996,
+   "from": 1798423200,
+   "sent": 1798423670,
+   "status": "OPEN"
+  },
+  "D|Boom 250 Index|RISING_WEDGE|-1|1798422300": {
+   "key": "D|Boom 250 Index|RISING_WEDGE|-1|1798422300",
+   "sym": "Boom 250 Index",
+   "name": "Boom 250 Index",
+   "dir": -1,
+   "kind": "RISING_WEDGE",
+   "type": "RISING WEDGE (short)",
+   "entry": 100226.622,
+   "elo": 100205.07227237386,
+   "ehi": 100248.17172762615,
+   "sl": 100312.82091050457,
+   "tp1": 100140.42308949544,
+   "tp2": 99776.18192592594,
+   "from": 1798423200,
+   "sent": 1798423671,
+   "status": "OPEN"
+  },
+  "D|R_75|DOUBLE_BOTTOM|1|1798422300": {
+   "key": "D|R_75|DOUBLE_BOTTOM|1|1798422300",
+   "sym": "R_75",
+   "name": "Volatility 75 Index",
+   "dir": 1,
+   "kind": "DOUBLE_BOTTOM",
+   "type": "DOUBLE BOTTOM (long)",
+   "entry": 43364.9,
+   "elo": 43234.41892857143,
+   "ehi": 43495.38107142857,
+   "sl": 42842.97571428571,
+   "tp1": 43886.82428571429,
+   "tp2": 44001.33,
+   "from": 1798423200,
+   "sent": 1798423673,
+   "status": "OPEN"
+  },
+  "D|BOOM1000|SYM_TRIANGLE|-1|1798422300": {
+   "key": "D|BOOM1000|SYM_TRIANGLE|-1|1798422300",
+   "sym": "BOOM1000",
+   "name": "Boom 1000 Index",
+   "dir": -1,
+   "kind": "SYM_TRIANGLE",
+   "type": "SYM TRIANGLE (short)",
+   "entry": 16168.5122,
+   "elo": 16157.222600892856,
+   "ehi": 16179.801799107143,
+   "sl": 16213.670596428572,
+   "tp1": 16123.353803571426,
+   "tp2": 16039.944276923075,
+   "from": 1798423200,
+   "sent": 1798423675,
    "status": "OPEN"
   }
  },
- "sumDay": 20814
+ "sumDay": 20815
 }
