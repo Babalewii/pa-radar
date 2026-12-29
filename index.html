@@ -252,7 +252,7 @@ sigs.forEach(x=>{x.type=x.kind==="SWEEP"?(x.dir===1?"PDL Sweep + 15M Bullish BOS
 x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);});
 if(!cfg.legacy)safePatterns(c,cfg).forEach(x=>{if(c.findIndex(k=>k.t===x.t)<i0||(cfg.biasGate&&lv.bias===(x.dir===1?"BEARISH":"BULLISH")))return;
 x.type=x.kind.replace(/_/g," ")+" ("+(x.dir===1?"long":"short")+")";x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);sigs.push(x);});
-res.sigs=sigs.sort((a,b)=>b.t-a.t);return res;}
+res.sigs=sigs.filter(x=>cfg.legacy||!["SWEEP","WICK","INSIDE"].includes(x.kind)).sort((a,b)=>b.t-a.t);return res;}
 
 // ===== SIGNAL TRACKER: dedupe, one management rule, expiry, per-setup mute =====
 // Rule everywhere: SL checked first if both hit in one candle. TP1 = bank 50% and move SL to entry. Then TP2 = win, entry = BE. Still open after 24h = EXPIRED at market.
@@ -363,7 +363,7 @@ function tgDaily(sym,dd,m){if(!TG_ON)return;const now=Date.now()/1000;
 dd.sigs.forEach(x=>{if(now-(x.t+900)>TG_MAXAGE)return;if(!tgNew("D|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t))return;
 tgAlert({...x,name:nm(sym),sub:"M15 · "+x.type+" · "+utc(x.t+900),when:utc(x.t+900),extra:"Daily bias: "+dd.lv.bias+" ("+dd.lv.why+") · "+x.sess+"\nManage: 50% at TP1, then SL to entry",
 lines:[{p:dd.lv.pdh,l:"PDH",c:"#f59e0b"},{p:dd.lv.pdl,l:"PDL",c:"#38bdf8"}]},m);});}
-function tgScan(sym,a,m){if(!TG_ON||a.stage!=="TRIGGERED")return;
+function tgScan(sym,a,m){return; // scanner-zone alerts removed: chart patterns only
 if(!tgNew("S|"+sym+"|"+a.dir+"|"+a.z.lo.toPrecision(7)+"|"+a.z.hi.toPrecision(7)))return;
 const rk=Math.abs(a.entry-a.sl);
 tgAlert({dir:a.dir,name:a.name,entry:a.entry,sl:a.sl,tp1:a.t1,tp2:a.t2,tp1s:"",t:m[m.length-1].t,rr1:Math.abs(a.t1-a.entry)/rk,rr2:Math.abs(a.t2-a.entry)/rk,
