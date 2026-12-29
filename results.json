@@ -2856,8 +2856,10 @@
    "tp2": 71.43700000000001,
    "from": 1798488900,
    "sent": 1798489628,
-   "status": "OPEN",
-   "tp1At": 1798503960
+   "status": "BE",
+   "tp1At": 1798503960,
+   "r": 0.5,
+   "closed": 1798519200
   },
   "D|Crash 99 Index|DESC_TRIANGLE|1|1798488000": {
    "key": "D|Crash 99 Index|DESC_TRIANGLE|1|1798488000",
@@ -2894,7 +2896,9 @@
    "tp2": 10265.766666666666,
    "from": 1798513200,
    "sent": 1798513847,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798515960
   },
   "D|Multi Step 4 Index|DESC_TRIANGLE|1|1798512300": {
    "key": "D|Multi Step 4 Index|DESC_TRIANGLE|1|1798512300",
@@ -2911,7 +2915,9 @@
    "tp2": 10731.672727272728,
    "from": 1798513200,
    "sent": 1798513849,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798514700
   },
   "D|JD75|ASC_TRIANGLE|-1|1798512300": {
    "key": "D|JD75|ASC_TRIANGLE|-1|1798512300",
@@ -2928,7 +2934,10 @@
    "tp2": 2672.7992592592595,
    "from": 1798513200,
    "sent": 1798513851,
-   "status": "OPEN"
+   "status": "BE",
+   "r": 0.5,
+   "tp1At": 1798518420,
+   "closed": 1798526760
   },
   "D|JD100|FALLING_WEDGE|1|1798512300": {
    "key": "D|JD100|FALLING_WEDGE|1|1798512300",
@@ -2945,7 +2954,8 @@
    "tp2": 44.705,
    "from": 1798513200,
    "sent": 1798513853,
-   "status": "OPEN"
+   "status": "OPEN",
+   "tp1At": 1798525320
   },
   "D|Volatility 30 (1s) Index|FALLING_WEDGE|1|1798512300": {
    "key": "D|Volatility 30 (1s) Index|FALLING_WEDGE|1|1798512300",
@@ -2962,7 +2972,10 @@
    "tp2": 8136.752083333333,
    "from": 1798513200,
    "sent": 1798513855,
-   "status": "OPEN"
+   "status": "BE",
+   "r": 0.5,
+   "tp1At": 1798522260,
+   "closed": 1798523040
   },
   "D|BOOM500|INV_HEAD_SHOULDERS|1|1798512300": {
    "key": "D|BOOM500|INV_HEAD_SHOULDERS|1|1798512300",
@@ -2979,7 +2992,9 @@
    "tp2": 6633.674999999999,
    "from": 1798513200,
    "sent": 1798513858,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798523820
   },
   "D|Volatility 150 (1s) Index|ASC_TRIANGLE|-1|1798512300": {
    "key": "D|Volatility 150 (1s) Index|ASC_TRIANGLE|-1|1798512300",
@@ -2996,7 +3011,9 @@
    "tp2": 41.65864864864865,
    "from": 1798513200,
    "sent": 1798513860,
-   "status": "OPEN"
+   "status": "LOSS",
+   "r": -1,
+   "closed": 1798519620
   },
   "D|Crash 150 Index|FALLING_WEDGE|1|1798512300": {
    "key": "D|Crash 150 Index|FALLING_WEDGE|1|1798512300",
@@ -3013,7 +3030,190 @@
    "tp2": 9479.11664166667,
    "from": 1798513200,
    "sent": 1798513862,
-   "status": "OPEN"
+   "status": "WIN",
+   "r": 1.2791609484803401,
+   "tp1At": 1798519140,
+   "closed": 1798522200
+  },
+  "D|DEX 900 DOWN Index|SYM_TRIANGLE|1|1798540200": {
+   "key": "D|DEX 900 DOWN Index|SYM_TRIANGLE|1|1798540200",
+   "sym": "DEX 900 DOWN Index",
+   "name": "DEX 900 DOWN Index",
+   "dir": 1,
+   "kind": "SYM_TRIANGLE",
+   "type": "SYM TRIANGLE (long)",
+   "entry": 10579.57,
+   "elo": 10555.86688186813,
+   "ehi": 10603.273118131869,
+   "sl": 10484.757527472526,
+   "tp1": 10674.382472527474,
+   "tp2": 10816.152307692308,
+   "from": 1798541100,
+   "sent": 1798541661,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|Volatility Crash 550 Index|SYM_TRIANGLE|-1|1798540200": {
+   "key": "D|Volatility Crash 550 Index|SYM_TRIANGLE|-1|1798540200",
+   "sym": "Volatility Crash 550 Index",
+   "name": "Volatility Crash 550 Index",
+   "dir": -1,
+   "kind": "SYM_TRIANGLE",
+   "type": "SYM TRIANGLE (short)",
+   "entry": 1245.08,
+   "elo": 1243.657163690476,
+   "ehi": 1246.502836309524,
+   "sl": 1250.7713452380954,
+   "tp1": 1239.3886547619045,
+   "tp2": 1198.455,
+   "from": 1798541100,
+   "sent": 1798541663,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|Multi Step 2 Index|ASC_TRIANGLE|1|1798540200": {
+   "key": "D|Multi Step 2 Index|ASC_TRIANGLE|1|1798540200",
+   "sym": "Multi Step 2 Index",
+   "name": "Multi Step 2 Index",
+   "dir": 1,
+   "kind": "ASC_TRIANGLE",
+   "type": "ASC TRIANGLE (long)",
+   "entry": 11891.07,
+   "elo": 11888.427787267081,
+   "ehi": 11893.712212732918,
+   "sl": 11880.501149068323,
+   "tp1": 11901.638850931677,
+   "tp2": 11933.781428571428,
+   "from": 1798541100,
+   "sent": 1798541665,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|Step Index 4000|FALLING_WEDGE|1|1798540200": {
+   "key": "D|Step Index 4000|FALLING_WEDGE|1|1798540200",
+   "sym": "Step Index 4000",
+   "name": "Step Index 4000",
+   "dir": 1,
+   "kind": "FALLING_WEDGE",
+   "type": "FALLING WEDGE (long)",
+   "entry": 86130,
+   "elo": 86060.91543126684,
+   "ehi": 86199.08456873316,
+   "sl": 85853.66172506737,
+   "tp1": 86406.33827493263,
+   "tp2": 87012.64150943396,
+   "from": 1798541100,
+   "sent": 1798541667,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|Crash 1500 Index|FALLING_WEDGE|1|1798540200": {
+   "key": "D|Crash 1500 Index|FALLING_WEDGE|1|1798540200",
+   "sym": "Crash 1500 Index",
+   "name": "Crash 1500 Index",
+   "dir": 1,
+   "kind": "FALLING_WEDGE",
+   "type": "FALLING WEDGE (long)",
+   "entry": 93362.876,
+   "elo": 93323.03314231601,
+   "ehi": 93402.718857684,
+   "sl": 93203.50456926406,
+   "tp1": 93522.24743073595,
+   "tp2": 93883.01666666668,
+   "from": 1798541100,
+   "sent": 1798541669,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|DEX 600 UP Index|SYM_TRIANGLE|1|1798540200": {
+   "key": "D|DEX 600 UP Index|SYM_TRIANGLE|1|1798540200",
+   "sym": "DEX 600 UP Index",
+   "name": "DEX 600 UP Index",
+   "dir": 1,
+   "kind": "SYM_TRIANGLE",
+   "type": "SYM TRIANGLE (long)",
+   "entry": 2764.36,
+   "elo": 2760.944074675325,
+   "ehi": 2767.7759253246754,
+   "sl": 2750.6962987012994,
+   "tp1": 2778.023701298701,
+   "tp2": 2830.677272727273,
+   "from": 1798541100,
+   "sent": 1798541672,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|Volatility 90 (1s) Index|FALLING_WEDGE|1|1798540200": {
+   "key": "D|Volatility 90 (1s) Index|FALLING_WEDGE|1|1798540200",
+   "sym": "Volatility 90 (1s) Index",
+   "name": "Volatility 90 (1s) Index",
+   "dir": 1,
+   "kind": "FALLING_WEDGE",
+   "type": "FALLING WEDGE (long)",
+   "entry": 23601.743,
+   "elo": 23524.971136622808,
+   "ehi": 23678.51486337719,
+   "sl": 23294.655546491227,
+   "tp1": 23908.83045350877,
+   "tp2": 24136.416631578944,
+   "from": 1798541100,
+   "sent": 1798541674,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|1HZ25V|DESC_TRIANGLE|1|1798540200": {
+   "key": "D|1HZ25V|DESC_TRIANGLE|1|1798540200",
+   "sym": "1HZ25V",
+   "name": "Volatility 25 (1s) Index",
+   "dir": 1,
+   "kind": "DESC_TRIANGLE",
+   "type": "DESC TRIANGLE (long)",
+   "entry": 999872.93,
+   "elo": 999215.9240227273,
+   "ehi": 1000529.9359772728,
+   "sl": 997244.9060909091,
+   "tp1": 1002500.953909091,
+   "tp2": 1005251.006,
+   "from": 1798541100,
+   "sent": 1798541676,
+   "status": "OPEN",
+   "pending": false
+  },
+  "D|Volatility 15 Index|FALLING_WEDGE|1|1798540200": {
+   "key": "D|Volatility 15 Index|FALLING_WEDGE|1|1798540200",
+   "sym": "Volatility 15 Index",
+   "name": "Volatility 15 Index",
+   "dir": 1,
+   "kind": "FALLING_WEDGE",
+   "type": "FALLING WEDGE (long)",
+   "entry": 99504.743,
+   "elo": 99449.17253224207,
+   "ehi": 99560.31346775794,
+   "sl": 99282.46112896825,
+   "tp1": 99727.02487103175,
+   "tp2": 100201.89448148149,
+   "from": 1798541100,
+   "sent": 1798541678,
+   "status": "OPEN",
+   "pending": false
+  },
+  "P|Skew Step Index 5 Up|HEAD_SHOULDERS|-1|1798519500": {
+   "key": "P|Skew Step Index 5 Up|HEAD_SHOULDERS|-1|1798519500",
+   "sym": "Skew Step Index 5 Up",
+   "name": "Skew Step Index 5 Up",
+   "dir": -1,
+   "kind": "HEAD_SHOULDERS",
+   "type": "HEAD SHOULDERS (short)",
+   "entry": 11313.3,
+   "elo": 11304.569642857143,
+   "ehi": 11322.030357142856,
+   "sl": 11348.221428571429,
+   "tp1": 11278.37857142857,
+   "tp2": 11243.399999999998,
+   "from": 1798541100,
+   "sent": 1798541680,
+   "status": "OPEN",
+   "pending": true
   }
  },
  "sumDay": 20816
