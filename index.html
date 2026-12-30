@@ -46,7 +46,7 @@ const REAL={frxEURUSD:["EUR/USD",FX],frxGBPUSD:["GBP/USD",FX],frxUSDJPY:["USD/JP
 frxXAUUSD:["Gold XAU/USD",MET],frxBROUSD:["Brent Oil",EN],frxWTIUSD:["WTI Crude",EN],OTC_NDX:["Nasdaq 100",IDX],OTC_DJI:["US 30",IDX],OTC_SPC:["S&P 500",IDX],cryBTCUSD:["BTC/USD",CRY]};
 Object.assign(WATCH,REAL);
 const OPEN={};let lastDisc=0;
-const G={W1:604800,D1:86400,H4:14400,H1:3600,M5:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:180,M15:400,M5:120,M1:120};
+const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:180,M15:400,M5:120,M1:120};
 
 // ===== ENGINE (closed candles only; c={o,h,l,c,t}) =====
 function swings(c,k){const S=[];for(let i=k;i<c.length-k;i++){let H=1,L=1;for(let j=i-k;j<=i+k;j++){if(j===i)continue;if(c[j].h>=c[i].h)H=0;if(c[j].l<=c[i].l)L=0;}
@@ -212,21 +212,6 @@ return{pdh:Y.h,pdl:Y.l,pdm:(Y.h+Y.l)/2,R:Y.h-Y.l,bias,why,inside,mother:inside?Y
 // TP1 = nearest of Daily Open / PDM that is >=1R away (else 1.5R). TP2 = opposite extreme (else 2.5R).
 function tps(e,r,c1,t2){const k=c1.filter(x=>x[0]!=null&&x[0]-e>=r).sort((x,y)=>x[0]-y[0])[0]||[e+1.5*r,"1.5R"];
 const t1=k[0];return[t1,k[1],t2!=null&&t2-t1>=.5*r?t2:e+Math.max(2.5*r,t1-e+r)];}
-// Bullish-orientation scan: (1) PDL sweep + reclaim + BOS + pin/engulf, (2) daily wick fill continuation
-function scanBull(c,i0,lv,withBias,cfg){cfg=cfg||CFG;const n=c.length,st=structure(c,2),a=ar(c),P=c[n-1].c,out=[];
-const bos=st.evs.filter(e=>e.dir===1&&e.i>=i0);
-const patFrom=f=>{for(let i=n-1;i>=f;i--)if(pat(c.slice(0,i+1),1))return i;return -1;};
-const mk=(kind,f,lo)=>{const b=bos.filter(e=>e.i>f).pop(),pi=patFrom(f);if(!b||pi<0)return;
-const ci=Math.max(b.i,pi);if(n-1-ci>6)return;const av=atr(c.slice(0,ci+1)),e=c[ci].c,sl=lo-(cfg.legacy?.15*a:cfg.slAtr*av),r=e-sl;if(r<=0||P<=sl)return;
-if(!cfg.legacy&&kind==="SWEEP"&&e<=lv.pdl)return;
-const q=tps(e,r,[[lv.dopen,"DO"],[lv.pdm,"PDM"]],lv.pdh);
-if(!cfg.legacy&&((q[2]-e)/r<cfg.minRR2||r>cfg.maxRiskAtr*av))return;
-out.push({kind,entry:e,sl,tp1:q[0],tp1s:q[1],tp2:q[2],t:c[ci].t,ts:c[f].t});};
-let f=-1,lo=1e18;for(let i=i0;i<n;i++)if(c[i].l<lv.pdl){if(f<0)f=i;lo=Math.min(lo,c[i].l);}
-if(f>=0){if(P>lv.pdl&&(cfg.legacy||!cfg.biasGate||withBias))mk("SWEEP",f,lo);}
-else if(withBias&&lv.dopen!=null){let d=i0,lw=1e18;for(let i=i0;i<n;i++)if(c[i].l<lw){lw=c[i].l;d=i;}
-if(lw<lv.dopen&&lw<=lv.pdm)mk("WICK",d,lw);}
-return out;}
 // ===== CHART PATTERNS (breakout close of a 15M candle) + QM RETEST =====
 function chartPatterns(c,cfg){const n=c.length,out=[];if(n<60)return out;
 const a=atr(c),S=swings(c.slice(-160),3).map(s=>({...s,i:s.i+Math.max(0,n-160)})),H=S.filter(s=>s.t==="H"),L=S.filter(s=>s.t==="L");
@@ -316,8 +301,6 @@ function request(ws,pl){return new Promise((res,rej)=>{const id=++rid,t=setTimeo
 ws.pending[id]={res,rej,t};ws.send(JSON.stringify({...pl,req_id:id}));});}
 async function getC(ws,sym,tf,cnt){const m=await request(ws,{ticks_history:sym,style:"candles",granularity:G[tf],count:cnt||N[tf],end:"latest"});
 if(!m.candles)throw new Error((m.error&&m.error.message)||"no data");return m.candles.map(x=>({o:+x.open,h:+x.high,l:+x.low,c:+x.close,t:x.epoch}));}
-async function trigger(ws,sym,dir,z,fetchCandles){const out={};for(const tf of["M5","M1"]){await sleep(DELAY);const c=(await getC(ws,sym,tf)).slice(0,-1);const q=entrySequence(c,dir,z);if(!q)return null;out[tf]=q;}return{type:"DISPLACEMENT → BOS/CHoCH → POI RETEST",m5:out.M5,m1:out.M1};}
-
 // ===== SYMBOL DISCOVERY (active_symbols) =====
 function catOf(a){if(a.market!=="synthetic_index")return null;const sm=a.submarket;
 if(sm==="random_index")return V;if(sm==="crash_boom")return BC;if(sm==="step_index"||sm==="jump_index")return SJ;return SY;}
@@ -380,11 +363,11 @@ function tgScan(sym,a,m){return; // scanner-zone alerts removed: chart patterns 
 if(!tgNew("S|"+sym+"|"+a.dir+"|"+a.z.lo.toPrecision(7)+"|"+a.z.hi.toPrecision(7)))return;
 const rk=Math.abs(a.entry-a.sl);
 tgAlert({dir:a.dir,name:a.name,entry:a.entry,sl:a.sl,tp1:a.t1,tp2:a.t2,tp1s:"",t:m[m.length-1].t,rr1:Math.abs(a.t1-a.entry)/rk,rr2:Math.abs(a.t2-a.entry)/rk,
-type:"Scanner · "+a.z.kinds.join(" + ")+" ("+(a.rev?"reversal":"continuation")+")",sub:"M15 zone "+fx(a.z.lo)+" - "+fx(a.z.hi)+" · "+a.time,
-extra:"Trigger: "+a.tg.tf+" "+a.tg.type+" · POI "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}},m);}
+type:"Scanner · "+a.z.kinds.join(" + ")+" ("+(a.rev?"reversal":"continuation")+")",sub:"H1 CRT / M5 POI "+fx(a.z.lo)+" - "+fx(a.z.hi)+" · "+a.time,
+extra:"H1 CRT · M5 "+a.tg.type+" · Score "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}},m);}
 document.getElementById("tgtest").onclick=async e=>{const b=e.target;if(!TG_ON){b.textContent="Add your token first";return;}if(!WS){b.textContent="Not connected yet";return;}
-b.textContent="Sending...";try{const m=await getC(WS,csym,"M15",100),k=m[m.length-1],r=ar(m.slice(0,-1)),en=k.c;
-tgAlert({dir:1,name:WATCH[csym][0]+" (TEST)",entry:en,sl:en-1.5*r,tp1:en+2.25*r,tp2:en+3.75*r,tp1s:"1.5R",t:k.t,rr1:1.5,rr2:2.5,type:"Test alert",sub:"M15 · test",when:new Date().toISOString().slice(11,16)+" UTC"},m);
+b.textContent="Sending...";try{const m=await getC(WS,csym,"M5",100),k=m[m.length-1],r=ar(m.slice(0,-1)),en=k.c;
+tgAlert({dir:1,name:WATCH[csym][0]+" (TEST)",entry:en,sl:en-1.5*r,tp1:en+2.25*r,tp2:en+3.75*r,tp1s:"1.5R",t:k.t,rr1:1.5,rr2:2.5,type:"Test alert",sub:"M5 · test",when:new Date().toISOString().slice(11,16)+" UTC"},m);
 b.textContent="Queued, check Telegram";}catch(err){b.textContent="Failed: "+err.message;}
 setTimeout(()=>{b.textContent="Send test alert to Telegram";},4000);};
 
@@ -434,7 +417,7 @@ function noteSigs(sym,dd){let ch=0;dd.sigs.forEach(x=>{const k=sym+"|"+x.kind+"|
 if(ch){dlog=dlog.slice(0,60);try{localStorage.setItem("pa-dlog",JSON.stringify(dlog));}catch(e){}}}
 const utc=t=>new Date(t*1000).toISOString().slice(5,16).replace("T"," ")+" UTC";
 function sigCard(r){const T=TRK[trkKey(r.sym,r)],st=T?" · "+T.status+(T.r!=null?" "+T.r.toFixed(2)+"R":""):"";const i=CP.push((r.dir===1?"BUY ":"SELL ")+r.name+"\nSetup: "+r.type+"\nEntry: "+fx(r.entry)+"\nSL: "+fx(r.sl)+"\nTP1: "+fx(r.tp1)+"\nTP2: "+fx(r.tp2))-1;
-return`<div class="card" onclick="openChart('${r.sym}')"><div class="row"><div><span class="name">${r.name}</span><span class="tag t-${r.kind==="SWEEP"?"REV":"CON"}">${r.kind==="SWEEP"?"REVERSAL":r.kind==="WICK"?"CONTINUATION":"BREAKOUT"}</span></div><span class="badge ${r.dir===1?"buy":"sell"}">${r.dir===1?"BUY":"SELL"}</span></div>
+return`<div class="card" onclick="openChart('${r.sym}')"><div class="row"><div><span class="name">${r.name}</span><span class="tag t-${"CON"}">${"SETUP"}</span></div><span class="badge ${r.dir===1?"buy":"sell"}">${r.dir===1?"BUY":"SELL"}</span></div>
 <div class="pat">${r.type}</div>
 <div class="lv"><div>Entry<b>${fx(r.entry)}</b></div><div>SL<b>${fx(r.sl)}</b></div><div>TP1 (${r.tp1s})<b>${fx(r.tp1)}</b></div><div>TP2<b>${fx(r.tp2)}</b></div></div>
 <div class="meta"><span>R:R ${r.rr1.toFixed(1)} / ${r.rr2.toFixed(1)} · ${utc(r.t+900)}${r.sess?" · "+r.sess:""}${st}</span><button class="cp" onclick="cp(event,${i})">Copy</button></div></div>`;}
@@ -484,11 +467,11 @@ function stats(T){const n=T.length,w=T.filter(x=>x.r>0),gp=w.reduce((s,x)=>s+x.r
 T.forEach(x=>{eq+=x.r;pts.push(eq);pk=Math.max(pk,eq);dd=Math.min(dd,eq-pk);});return{n,win:n?100*w.length/n:0,avg:n?eq/n:0,pf:gl?gp/gl:(gp?99:0),dd,pts,net:eq};}
 async function runBT(){const out=$("bout"),all=$("bsym").value==="ALL",syms=all?Object.keys(WATCH):[$("bsym").value],T=[];
 if(!WS){out.textContent="Not connected yet.";return;}
-for(const sym of syms){let m,h1,h4;try{out.textContent="Loading "+WATCH[sym][0]+"...";m=await getC(WS,sym,"M15",3000);await sleep(DELAY);h1=await getC(WS,sym,"H1",800);await sleep(DELAY);h4=await getC(WS,sym,"H4",300);await sleep(DELAY);}catch(e){continue;}
-out.textContent="Testing "+WATCH[sym][0]+"... ("+T.length+" trades)";let k4=0,k1=0,busy=-1;const seen={};
+for(const sym of syms){let m,h1;try{out.textContent="Loading "+WATCH[sym][0]+"...";m=await getC(WS,sym,"M5",3000);await sleep(DELAY);h1=await getC(WS,sym,"H1",800);await sleep(DELAY);}catch(e){continue;}
+out.textContent="Testing "+WATCH[sym][0]+"... ("+T.length+" trades)";let k1=0,busy=-1;const seen={};
 for(let i=300;i<m.length-1;i++){if(i%40===0)await sleep(0);if(i<=busy)continue;const t=m[i].t;
-while(k4+1<h4.length&&h4[k4+1].t<=t)k4++;while(k1+1<h1.length&&h1[k1+1].t<=t)k1++;if(k4<12||k1<20)continue;
-let a;try{a=analyze({h4:h4.slice(Math.max(0,k4-79),k4+1),h1:h1.slice(Math.max(0,k1-149),k1+1)},m.slice(i-299,i+1));}catch(e){continue;}
+while(k1+1<h1.length&&h1[k1+1].t<=t)k1++;if(k4<12||k1<20)continue;
+let a;try{a=analyze({h1:h1.slice(Math.max(0,k1-149),k1+1)},m.slice(i-299,i+1));}catch(e){continue;}
 if(!a||a.stage!=="ARMED")continue;const key=a.z.lo+"|"+a.z.hi+"|"+a.dir;if(seen[key])continue;seen[key]=1;
 const risk=Math.abs(a.entry-a.sl),rr=Math.abs(a.t1-a.entry)/risk;let r=null,j=i;
 for(;j<m.length&&j<i+200;j++){const q=m[j];if(a.dir===1?q.l<=a.sl:q.h>=a.sl){r=-1;break;}if(a.dir===1?q.h>=a.t1:q.l<=a.t1){r=rr;break;}}
