@@ -195,7 +195,7 @@ function analyzeCRT(s,m5){
  return best;
 }
 function analyze(s,m5){
- const pa=PAEngine.analyze(m5,PA_CFG),base=analyzeCRT(s,m5);
+ const pa=PA_PATTERN_ENGINE.analyze(m5,PA_CFG),base=analyzeCRT(s,m5);
  if(base){base.patterns=pa.patterns;base.patternZones=pa.zones;base.amd=pa.amd;base.entryMode=pa.entry?pa.entry.mode:"CRT_POI_RETEST";return base;}
  if(!pa.entry)return null;
  const e=pa.entry,z=e.zone||{lo:pa.amd.box.lo,hi:pa.amd.box.hi},dir=e.dir,entry=e.entry,sl=dir===1?z.lo-.2*pa.atr:z.hi+.2*pa.atr,risk=Math.abs(entry-sl);
@@ -418,7 +418,7 @@ const rows=Object.entries(signals).map(([sym,s])=>({sym,...s})).filter(s=>(stg==
 $("list").innerHTML=rows.map(s=>`<div class="card" onclick="openChart('${s.sym}')"><div class="row"><div><span class="name">${s.name}</span><span class="tag t-${s.stage}">${s.stage}</span><span class="tag ${s.rev?"t-REV":"t-CON"}">${s.rev?"REVERSAL":"CONTINUATION"}</span></div>
 <span class="badge ${s.dir===1?"buy":"sell"}">${s.dir===1?"BUY":"SELL"}</span></div>
 <div class="pat">${s.z.kinds.join(" + ")} · H1 CRT / M5 POI ${fx(s.z.lo)} – ${fx(s.z.hi)}${s.z.fresh?" · fresh":""}</div>
-<div class="pat">H1 CRT · M5 confirmed ${s.dir===1?"bullish":"bearish"} · H4 ${s.h4.state.toLowerCase()} · ${s.pdOK?(s.dir===1?"discount ✓":"premium ✓"):"wrong side of 50%"}${s.tg?" · "+s.tg.tf+" "+s.tg.type:""}</div>
+<div class="pat">H1 CRT · M5 confirmed ${s.dir===1?"bullish":"bearish"} · Entry ${s.entryMode||"CRT retest"} · AMD ${(s.amd&&s.amd.state)||"NONE"}${s.tg?" · "+s.tg.type:""}</div>
 <div class="lv"><div>Entry<b>${fx(s.entry)}</b></div><div>SL<b>${fx(s.sl)}</b></div><div>TP1<b>${fx(s.t1)}</b></div><div>TP2<b>${fx(s.t2)}</b></div></div>
 <div class="meta"><span>POI ${s.poiScore}/100 · Score ${s.sc} · RR ${(Math.abs(s.t1-s.entry)/Math.abs(s.entry-s.sl)).toFixed(1)}</span><span>${s.time}</span></div></div>`).join("");
 $("empty").hidden=rows.length>0;}
