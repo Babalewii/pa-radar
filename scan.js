@@ -367,7 +367,7 @@ sub:"H1 CRT / M5 POI "+fx(a.z.lo)+" - "+fx(a.z.hi)+" · "+a.time,
 extra:(a.tg?"CRT confirmation: M5 "+a.tg.m5.type:"CRT retest pending")+" · Score "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}}});}
 
 async function scanSymbol(ws,sym,out){const s={};
-s.h4=await getC(ws,sym,"H4");await sleep(DELAY);s.h1=await getC(ws,sym,"H1");await sleep(DELAY);
+s.h1=await getC(ws,sym,"H1");await sleep(DELAY);
 try{s.d1=await getC(ws,sym,"D1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 try{s.w1=await getC(ws,sym,"W1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 const m=await getC(ws,sym,"M5");await sleep(DELAY);
