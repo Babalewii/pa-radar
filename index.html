@@ -24,13 +24,19 @@ h1{font-size:18px;margin:0}#status{font-size:12px;color:#94a3b8;text-align:right
 select{background:#1e293b;color:#f1f5f9;border:0;border-radius:10px;padding:8px;margin:0 8px 8px 0;font-size:14px}
 #chart{height:380px;border-radius:12px;overflow:hidden;margin-top:4px}table{width:100%;font-size:12px;border-collapse:collapse;margin-top:8px}td,th{padding:5px 4px;text-align:left;border-bottom:1px solid #1e293b}.card{cursor:pointer}.neu{background:#334155;color:#e2e8f0}.cp{border:0;border-radius:8px;padding:3px 10px;background:#1e293b;color:#cbd5e1;font-size:11px}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script></head>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>\n<script src="pattern-engine.js"></script></head>
 <body><div class="wrap">
 <div class="top"><h1>Synthetic PA Radar</h1><div id="status">Starting...</div></div>
 <div class="chips" id="tabs"></div>
 <div id="p-Scanner"><div class="chips" id="stg"></div><div class="chips" id="cats"></div><div id="list"></div><div id="empty" hidden>No setups right now.</div></div>
 <div id="p-Daily" hidden><div class="meta" id="dclock"></div><div class="chips" id="dstg"></div><div id="dlist"></div><div id="dempty" hidden style="text-align:center;color:#64748b;margin-top:40px">No daily setups right now.</div></div>
-<div id="p-Chart" hidden><select id="sym"></select><div class="chips" id="ctf"></div><div class="chips" id="lay"></div><div id="chart"></div><div class="meta" id="cinfo"></div></div>
+<div id="p-Chart" hidden><select id="sym"></select><div class="chips" id="ctf"></div><div class="chips" id="lay"></div>
+<details class="card"><summary>Pattern / AMD inputs</summary><div class="lv">
+<label>Swing lookback<input id="paSwing" type="number" min="2" max="10" value="3"></label>
+<label>ATR zone buffer<input id="paBuffer" type="number" min=".05" max="2" step=".05" value=".25"></label>
+<label>Momentum ATR<input id="paMomentum" type="number" min="1" max="4" step=".1" value="1.5"></label>
+<label>AMD min bars<input id="paAMD" type="number" min="5" max="40" value="8"></label></div></details>
+<div id="chart"></div><div class="meta" id="cinfo"></div></div>
 <div id="p-Backtest" hidden><select id="bsym"></select><button class="chip on" id="run">Run backtest</button> <button class="chip on" id="run2">Daily backtest: old vs new rules</button><div id="bout"></div></div><div id="p-Stats" hidden></div>
 <div class="foot"><button class="cp" id="tgtest">Send test alert to Telegram</button><br><br>Not financial advice. Trading is risky.</div></div>
 <script>
@@ -46,7 +52,7 @@ const REAL={frxEURUSD:["EUR/USD",FX],frxGBPUSD:["GBP/USD",FX],frxUSDJPY:["USD/JP
 frxXAUUSD:["Gold XAU/USD",MET],frxBROUSD:["Brent Oil",EN],frxWTIUSD:["WTI Crude",EN],OTC_NDX:["Nasdaq 100",IDX],OTC_DJI:["US 30",IDX],OTC_SPC:["S&P 500",IDX],cryBTCUSD:["BTC/USD",CRY]};
 Object.assign(WATCH,REAL);
 const OPEN={};let lastDisc=0;
-const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:180,M15:400,M5:120,M1:120};
+const PA_CFG={Swing_Lookback:3,ATR_Buffer_Multiplier:.25,Momentum_ATR_Factor:1.5,AMD_Min_Bars:8};\nconst G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:180,M15:400,M5:120,M1:120};
 
 // ===== ENGINE (closed candles only; c={o,h,l,c,t}) =====
 function swings(c,k){const S=[];for(let i=k;i<c.length-k;i++){let H=1,L=1;for(let j=i-k;j<=i+k;j++){if(j===i)continue;if(c[j].h>=c[i].h)H=0;if(c[j].l<=c[i].l)L=0;}
@@ -188,7 +194,14 @@ function analyzeCRT(s,m5){
  }
  return best;
 }
-function analyze(s,m5){return analyzeCRT(s,m5);}
+function analyze(s,m5){
+ const pa=PAEngine.analyze(m5,PA_CFG),base=analyzeCRT(s,m5);
+ if(base){base.patterns=pa.patterns;base.patternZones=pa.zones;base.amd=pa.amd;base.entryMode=pa.entry?pa.entry.mode:"CRT_POI_RETEST";return base;}
+ if(!pa.entry)return null;
+ const e=pa.entry,z=e.zone||{lo:pa.amd.box.lo,hi:pa.amd.box.hi},dir=e.dir,entry=e.entry,sl=dir===1?z.lo-.2*pa.atr:z.hi+.2*pa.atr,risk=Math.abs(entry-sl);
+ if(!(risk>0))return null;
+ return{dir,z:{lo:z.lo,hi:z.hi,dir,kinds:[e.mode],fresh:false},score:70,sc:70,components:{pattern:20,zone:20,entry:20,context:10},stage:"TRIGGERED",entry,sl,t1:entry+dir*risk,t2:entry+dir*2*risk,rev:e.mode==="REJECTION",entryMode:e.mode,patterns:pa.patterns,patternZones:pa.zones,amd:pa.amd,poiScore:70,time:e.at,tg:{type:e.mode+" · "+(pa.amd.state||"PATTERN"),m5:{type:e.mode,at:e.at}}};
+}
 
 /* CRT replaces the legacy H4/H1/M15 setup engine. */
 function poiLevels(s){const out=[],d=s.d1&&s.d1.length>1?s.d1[s.d1.length-2]:null,w=s.w1&&s.w1.length>1?s.w1[s.w1.length-2]:null;
@@ -444,6 +457,7 @@ cs=chart.addCandlestickSeries({upColor:"#10b981",downColor:"#f43f5e",borderVisib
 PL.forEach(l=>cs.removePriceLine(l));PL=[];
 cs.setData(raw.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));
 const c=raw.slice(0,-1),st=structure(c,3),L=(p,col,t,ls)=>PL.push(cs.createPriceLine({price:p,color:col,lineWidth:1,lineStyle:ls,title:t,axisLabelVisible:false}));
+const pa=window.PA_PATTERN_ENGINE?PA_PATTERN_ENGINE.analyze(raw,PA_CFG):null;
 let nz=0;if(LAY.Zones)zonesOf(c,st).forEach(z=>{const col=z.dir===1?"#10b981":"#f43f5e";L(z.lo,col,z.kinds.join("+"),0);L(z.hi,col,"",0);nz++;});
 if(LAY.Swings){let h=0,l=0;for(let i=st.S.length-1;i>=0&&(h<2||l<2);i--){const s=st.S[i];if(s.t==="H"&&h<2){L(s.p,"#f59e0b","R",1);h++;}else if(s.t==="L"&&l<2){L(s.p,"#38bdf8","S",1);l++;}}}
 let dd=null,mk=LAY.Structure?st.evs.slice(-8).map(e=>({time:c[e.i].t,position:e.dir===1?"belowBar":"aboveBar",color:e.dir===1?"#10b981":"#f43f5e",shape:e.dir===1?"arrowUp":"arrowDown",text:e.type})):[];
@@ -455,6 +469,12 @@ dd.sigs.forEach(x=>{if(x.kind!=="INSIDE")mk.push({time:f(x.ts),position:x.dir===
 mk.push({time:f(x.t),position:x.dir===1?"belowBar":"aboveBar",color:x.dir===1?"#10b981":"#f43f5e",shape:x.dir===1?"arrowUp":"arrowDown",text:x.dir===1?"BUY":"SELL"});});
 const d0=dd.sigs[0];if(d0&&LAY.Setup){L(d0.entry,"#f1f5f9","D Entry",0);L(d0.sl,"#ef4444","D SL",0);L(d0.tp1,"#22c55e","D TP1",0);L(d0.tp2,"#22c55e","D TP2",0);}}}
 PATL.splice(0).forEach(q=>chart.removeSeries(q));
+function overlay(points,color,width=2){const q=chart.addLineSeries({color,lineWidth:width,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});q.setData(points.map(v=>({time:v[0],value:v[1]})));PATL.push(q);}
+if(pa&&LAY.Setup){
+ pa.patterns.filter(p=>p.points&&p.points.length>=3).slice(-3).forEach(p=>overlay(p.points.map(v=>[v.t,v.price]),"#f59e0b",2));
+ pa.zones.slice(-4).forEach(z=>{const from=z.anchors&&z.anchors[0]?c[z.anchors[0].i].t:c[Math.max(0,z.index-25)].t,to=c[c.length-1].t,col=z.dir===1?"#10b981":"#f43f5e";overlay([[from,z.lo],[to,z.lo]],col,1);overlay([[from,z.hi],[to,z.hi]],col,1);});
+ if(pa.amd&&pa.amd.box){const b=pa.amd.box,from=c[b.start].t,to=c[c.length-1].t;overlay([[from,b.lo],[to,b.lo]],"#a855f7",2);overlay([[from,b.hi],[to,b.hi]],"#a855f7",2);}
+}
 if(dd&&LAY.Setup&&ctf==="M15")dd.sigs.forEach(x=>(x.draw||[]).forEach(line=>{const q=chart.addLineSeries({color:"#facc15",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});q.setData(line.map(([time,value])=>({time,value})));PATL.push(q);}));
 mk.sort((x,y)=>x.time-y.time);cs.setMarkers(mk);
 const g=signals[csym];if(LAY.Setup&&g){L(g.entry,"#f1f5f9","Entry",0);L(g.sl,"#ef4444","SL",0);L(g.t1,"#22c55e","TP1",0);L(g.t2,"#22c55e","TP2",0);}
@@ -531,7 +551,10 @@ out.innerHTML=`<table><tr><th></th><th>Old rules</th><th>New rules</th></tr>${ro
 $("run").onclick=runBT;$("run2").onclick=runDBT;
 function fillOpts(){const o=Object.keys(WATCH).map(s=>`<option value="${s}">${WATCH[s][0]}</option>`).join(""),bv=$("bsym").value;
 $("sym").innerHTML=o;$("bsym").innerHTML='<option value="ALL">All symbols (slow)</option>'+o;$("sym").value=csym;if(bv&&($("bsym").querySelector('option[value="'+bv+'"]')))$("bsym").value=bv;}
-fillOpts();$("sym").onchange=e=>{csym=e.target.value;loadChart();};
+fillOpts();
+function bindPAInputs(){const map=[["paSwing","Swing_Lookback"],["paBuffer","ATR_Buffer_Multiplier"],["paMomentum","Momentum_ATR_Factor"],["paAMD","AMD_Min_Bars"]];map.forEach(([id,key])=>{const el=$(id);if(!el)return;el.value=PA_CFG[key];el.onchange=()=>{const v=Number(el.value);if(Number.isFinite(v)&&v>0){PA_CFG[key]=v;loadChart();}};});}
+bindPAInputs();
+$("sym").onchange=e=>{csym=e.target.value;loadChart();};
 
 wake();render();scanForever();
 </script></body></html>
