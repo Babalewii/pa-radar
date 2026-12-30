@@ -473,14 +473,14 @@ const d0=dd.sigs[0];if(d0&&LAY.Setup){L(d0.entry,"#f1f5f9","D Entry",0);L(d0.sl,
 PATL.splice(0).forEach(q=>chart.removeSeries(q));
 function overlay(points,color,width=2){const q=chart.addLineSeries({color,lineWidth:width,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});q.setData(points.map(v=>({time:v[0],value:v[1]})));PATL.push(q);}
 if(pa&&LAY.Setup){
- pa.patterns.filter(p=>p.points&&p.points.length>=3).slice(-3).forEach(p=>overlay(p.points.map(v=>[v.t,v.price]),"#f59e0b",2));
- pa.zones.slice(-4).forEach(z=>{const from=z.anchors&&z.anchors[0]?c[z.anchors[0].i].t:c[Math.max(0,z.index-25)].t,to=c[c.length-1].t,col=z.dir===1?"#10b981":"#f43f5e";overlay([[from,z.lo],[to,z.lo]],col,1);overlay([[from,z.hi],[to,z.hi]],col,1);});
- if(pa.amd&&pa.amd.box){const b=pa.amd.box,from=c[b.start].t,to=c[c.length-1].t;overlay([[from,b.lo],[to,b.lo]],"#a855f7",2);overlay([[from,b.hi],[to,b.hi]],"#a855f7",2);}
+ pa.patterns.slice(-3).forEach(p=>{if(p.points&&p.points.length>=3)overlay(p.points.map(v=>[v.t,v.price]),"#f59e0b",2);if(p.upper&&p.lower){[p.upper,p.lower].forEach(L=>{const a=L.x.i,b=c.length-1;overlay([[c[a].t,L.at(a)],[c[b].t,L.at(b)]],"#f59e0b",2);});}});
+ pa.zones.slice(-4).forEach(z=>{const from=z.anchors&&z.anchors[0]?c[z.anchors[0].i].t:c[Math.max(0,z.index-25)].t,to=c[c.length-1].t,col=z.dir===1?"#10b981":"#f43f5e";overlay([[from,z.lo],[to,z.lo]],col,1);overlay([[from,z.hi],[to,z.hi]],col,1);overlay([[from,z.lo],[from,z.hi]],col,1);overlay([[to,z.lo],[to,z.hi]],col,1);});
+ if(pa.amd&&pa.amd.box){const b=pa.amd.box,from=c[b.start].t,to=c[c.length-1].t;overlay([[from,b.lo],[to,b.lo]],"#a855f7",2);overlay([[from,b.hi],[to,b.hi]],"#a855f7",2);overlay([[from,b.lo],[from,b.hi]],"#a855f7",2);overlay([[to,b.lo],[to,b.hi]],"#a855f7",2);}
 }
 if(dd&&LAY.Setup&&ctf==="M15")dd.sigs.forEach(x=>(x.draw||[]).forEach(line=>{const q=chart.addLineSeries({color:"#facc15",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});q.setData(line.map(([time,value])=>({time,value})));PATL.push(q);}));
 mk.sort((x,y)=>x.time-y.time);cs.setMarkers(mk);
 const g=signals[csym];if(LAY.Setup&&g){L(g.entry,"#f1f5f9","Entry",0);L(g.sl,"#ef4444","SL",0);L(g.t1,"#22c55e","TP1",0);L(g.t2,"#22c55e","TP2",0);}
-$("cinfo").innerHTML=`<span>${WATCH[csym][0]} · ${ctf}</span><span>${nz} zones${g?" · "+g.stage+" "+(g.dir===1?"BUY":"SELL"):""}${dd?" · D1 "+dd.lv.bias:""}</span>`;
+$("cinfo").innerHTML=`<span>${WATCH[csym][0]} · ${ctf}</span><span>${nz} zones${pa&&pa.amd?" · AMD "+pa.amd.state:""}${g?" · "+g.stage+" "+(g.dir===1?"BUY":"SELL"):""}${dd?" · D1 "+dd.lv.bias:""}</span>`;
 }catch(e){$("cinfo").textContent="Chart: "+e.message+" (wait for connection)";}}
 setInterval(()=>{if(tab==="Chart")loadChart();},15000);
 
