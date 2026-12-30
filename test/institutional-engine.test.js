@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { entrySequence, scoreSetup, analyzeCRT } = require('../scan.js');
+const { entrySequence, scoreSetup, analyzeCRT } = require('../scan.js');\nconst PA = require('../pattern-engine.js');
 
 test('entrySequence rejects missing/invalid POIs and insufficient candle history', () => {
   assert.equal(entrySequence([], 1, {lo:1,hi:2}), null);
@@ -56,4 +56,39 @@ test('CRT accepts a complete bullish H1 raid, M5 displacement, BOS and retest se
   assert.equal(result.stage, 'TRIGGERED');
   assert.ok(result.score >= 70);
   assert.equal(result.z.kinds[0], 'CRT_POI');
+});
+
+test('strict trendline validation rejects an intermediate body cut', () => {
+  const candles = [
+    {o:10,h:11,l:9,c:10,t:0},{o:9,h:10,l:8,c:9,t:1},
+    {o:10.2,h:12,l:9,c:10.4,t:2},{o:8,h:9,l:7,c:8,t:3},
+    {o:7,h:8,l:6,c:7,t:4}
+  ];
+  const L = PA.line({i:0,p:11},{i:4,p:8});
+  assert.equal(PA.zeroCut(candles,L,0,4,'upper',0.01), false);
+});
+
+test('ATR zone buffers use ATR(14) multiplied by the configured factor', () => {
+  const candles = Array.from({length:40},(_,i)=>({o:100,h:102,l:98,c:101,t:i}));
+  const a = PA.atr(candles.slice(0,-1),14);
+  assert.equal(a,4);
+  const z = PA.zonePatterns(candles.slice(0,-1),{ATR_Buffer_Multiplier:.5,Swing_Lookback:2,Touch_ATR_Fraction:.18,Min_Touches:3},a,[]);
+  assert.ok(Array.isArray(z));
+});
+
+test('AMD detects tight accumulation and exposes explicit state', () => {
+  const candles = Array.from({length:30},(_,i)=>({o:100,h:100.4,l:99.6,c:100,t:i}));
+  const result = PA.amd(candles,{AMD_Min_Bars:8,Range_Multiplier:1.2,Sweep_Buffer:.15,Momentum_ATR_Factor:1.5},1,[]);
+  assert.equal(result.state,'ACCUMULATION');
+  assert.ok(result.box.hi>result.box.lo);
+});
+
+test('pattern engine exposes requested adjustable inputs and deterministic analysis shape', () => {
+  const result = PA.analyze(Array.from({length:80},(_,i)=>({o:100,h:101,l:99,c:100,t:i})));
+  assert.equal(result.config.Swing_Lookback,3);
+  assert.equal(result.config.ATR_Buffer_Multiplier,.25);
+  assert.equal(result.config.Momentum_ATR_Factor,1.5);
+  assert.equal(result.config.AMD_Min_Bars,8);
+  assert.ok(Array.isArray(result.patterns));
+  assert.ok(Array.isArray(result.zones));
 });
