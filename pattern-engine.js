@@ -33,6 +33,7 @@ function zoneEntry(c,z,cfg,a){const n=c.length;if(n<3)return null;const q=c[n-1]
 if((dir===1?bullishReversal(c,n-1,z):bearishReversal(c,n-1,z)))return{mode:"REJECTION",dir,entry:q.c,at:q.t,zone:z};
 for(let b=Math.max(1,n-8);b<n;b++){const x=c[b],clean=dir===1?x.c>z.hi&&x.o<=z.hi:x.c<z.lo&&x.o>=z.lo;if(!clean)continue;
 if(displacement(x,a,cfg,dir))return{mode:"MOMENTUM_OVERRIDE",dir,entry:x.c,at:x.t,zone:z,noRetest:true};
+if(b===n-1)continue;
 const touch=q.l<=z.hi&&q.h>=z.lo,reject=dir===1?q.c>z.hi&&q.c>q.o:q.c<z.lo&&q.c<q.o;if(touch&&reject)return{mode:"BREAKOUT_RETEST",dir,entry:q.c,at:q.t,breakAt:x.t,zone:z};}
 return null;}
 function amd(c,cfg,a,sw){const n=c.length,N=cfg.AMD_Min_Bars;if(n<N+2||!a)return{state:"NONE"};let box=null;
