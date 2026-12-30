@@ -38,19 +38,15 @@ test('CRT output score components are bounded to 100 when a setup is present', (
 });
 
 test('CRT accepts a complete bullish H1 raid, M5 displacement, BOS and retest sequence', () => {
-  const h1 = Array.from({length:10}, (_,i) => ({
-    o:100,h:104,l:96,c:100,t:i*3600
-  }));
+  const h1 = Array.from({length:10}, (_,i) => ({o:100,h:104,l:96,c:100,t:i*3600}));
   h1[8] = {o:100,h:110,l:90,c:101,t:8*3600};
-  const m5 = Array.from({length:21}, (_,i) => ({
-    o:95,h:97,l:93,c:95,t:i*300
-  }));
-  m5[7] = {o:96,h:100,l:95,c:99,t:7*300};
-  m5[10] = {o:95,h:96,l:88,c:95,t:10*300};
-  m5[11] = {o:95,h:96,l:92,c:93,t:11*300};
-  m5[12] = {o:93,h:100.5,l:92,c:99.5,t:12*300};
-  m5[13] = {o:99.5,h:102,l:99,c:101,t:13*300};
-  m5[16] = {o:96,h:98,l:94,c:97,t:16*300};
+  const m5 = Array.from({length:61}, (_,i) => ({o:95,h:97,l:93,c:95,t:i*300}));
+  m5[37] = {o:96,h:100,l:95,c:99,t:37*300};
+  m5[40] = {o:95,h:96,l:88,c:95,t:40*300};
+  m5[41] = {o:95,h:96,l:92,c:93,t:41*300};
+  m5[42] = {o:93,h:100.5,l:92,c:99.5,t:42*300};
+  m5[43] = {o:99.5,h:102,l:99,c:101,t:43*300};
+  m5[56] = {o:96,h:98,l:94,c:97,t:56*300};
   const result = analyzeCRT({h1}, m5);
   assert.ok(result, 'expected a valid CRT setup');
   assert.equal(result.dir, 1);
