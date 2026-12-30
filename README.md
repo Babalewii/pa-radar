@@ -46,3 +46,18 @@ The radar is an analysis/alerting tool. It does not place orders. Scores are con
 The active setup engine uses the last fully closed H1 candle as the reference range. A valid setup requires an H1 range raid and reclaim, M5 directional displacement, M5 BOS/CHoCH, and a subsequent POI retest/rejection. Signals below 70/100 are rejected. Wick and standalone Sweep setup generators have been removed; a reference-range raid is only an internal prerequisite of CRT and is never emitted as a standalone signal.
 
 The scheduled cTrader scanner and browser dashboard use the same CRT sequence on their respective market-data feeds. The daily-pattern panel no longer generates legacy daily Wick/Sweep/Inside signals. This is a strategy change, not evidence of profitability; validate with out-of-sample data and demo observation.
+
+
+## Strict pattern and AMD engine
+
+The shared `pattern-engine.js` module is used by the browser dashboard and scheduled Node scanner. It adds confirmed-fractal wick anchors, three-touch line validation, an intermediate-candle body zero-cut check, ATR-buffered double-top/bottom and head-and-shoulders zones, rejection and breakout/retest entries, and a momentum-displacement override. The AMD state machine exposes `ACCUMULATION`, `MANIPULATION`, and `DISTRIBUTION`; distribution requires a subsequent opposite-side displacement after a sweep.
+
+Default inputs:
+- `Swing_Lookback = 3`
+- `ATR_Buffer_Multiplier = 0.25`
+- `Momentum_ATR_Factor = 1.5`
+- `AMD_Min_Bars = 8`
+- `Range_Multiplier = 1.2`
+- `Sweep_Buffer = 0.15`
+
+The browser chart exposes the four requested primary inputs in **Pattern / AMD inputs**. The scheduled scanner can override them with Actions environment variables `PA_SWING_LOOKBACK`, `PA_ATR_BUFFER_MULTIPLIER`, `PA_MOMENTUM_ATR_FACTOR`, and `PA_AMD_MIN_BARS`. These are pattern/structure rules, not validated probabilities. Confirmed fractals are only available after the right-side lookback bars have closed; no forming candle is used for signal generation.
