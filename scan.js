@@ -1,7 +1,8 @@
 // Synthetic PA Radar - server scanner.
 // Runs once per call: node scan.js   (GitHub Actions calls it every 10 minutes)
 // Signals use the same engine as the web app. Needs env vars TG_TOKEN and TG_CHAT.
-const fs=require("fs");\nconst PAEngine=require("./pattern-engine.js");
+const fs=require("fs");
+const PAEngine=require("./pattern-engine.js");
 const PA_CFG={Swing_Lookback:Number(process.env.PA_SWING_LOOKBACK)||3,ATR_Buffer_Multiplier:Number(process.env.PA_ATR_BUFFER_MULTIPLIER)||.25,Momentum_ATR_Factor:Number(process.env.PA_MOMENTUM_ATR_FACTOR)||1.5,AMD_Min_Bars:Number(process.env.PA_AMD_MIN_BARS)||8};
 if(typeof WebSocket==="undefined")global.WebSocket=require("ws");
 let createCanvas=null;try{createCanvas=require("@napi-rs/canvas").createCanvas;}catch(e){}
