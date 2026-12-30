@@ -249,8 +249,6 @@ function daily(d1,m5,day0,cfg){cfg=cfg||CFG;day0=day0||D0();const lv=dayLevels(d
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let rid=0;
 const CT=require("./ctrader");
 const getC=(ws,sym,tf,cnt)=>CT.getC(ws,sym,tf,cnt||N[tf]);
-async function trigger(ws,sym,dir,z,fetchCandles){const out={};for(const tf of["M5","M1"]){await sleep(DELAY);const c=(await getC(ws,sym,tf)).slice(0,-1);const q=entrySequence(c,dir,z);if(!q)return null;out[tf]=q;}return{type:"DISPLACEMENT → BOS/CHoCH → POI RETEST",m5:out.M5,m1:out.M1};}
-
 // ===== SERVER GLUE (Telegram alerts, state, scan loop) =====
 const TG_TOKEN=process.env.TG_TOKEN||"",TG_CHAT=process.env.TG_CHAT||"",DRY=!!process.env.DRY_RUN;
 const STAGES=(process.env.ALERT_STAGES||"TRIGGERED").split(",").map(s=>s.trim().toUpperCase());
