@@ -31,7 +31,7 @@ function bearishReversal(c,i,z){const q=c[i],p=c[i-1],body=Math.abs(q.c-q.o),up=
 function displacement(q,a,cfg,dir){const body=Math.abs(q.c-q.o),uw=q.h-Math.max(q.o,q.c),lw=Math.min(q.o,q.c)-q.l;return (q.c-q.o)*dir>0&&body>=cfg.Momentum_ATR_Factor*a&&uw<=body*.2&&lw<=body*.2;}
 function zoneEntry(c,z,cfg,a){const n=c.length;if(n<3)return null;const q=c[n-1],dir=z.dir;
 if((dir===1?bullishReversal(c,n-1,z):bearishReversal(c,n-1,z)))return{mode:"REJECTION",dir,entry:q.c,at:q.t,zone:z};
-for(let b=Math.max(1,n-8);b<n-1;b++){const x=c[b],clean=dir===1?x.c>z.hi&&x.o<=z.hi:x.c<z.lo&&x.o>=z.lo;if(!clean)continue;
+for(let b=Math.max(1,n-8);b<n;b++){const x=c[b],clean=dir===1?x.c>z.hi&&x.o<=z.hi:x.c<z.lo&&x.o>=z.lo;if(!clean)continue;
 if(displacement(x,a,cfg,dir))return{mode:"MOMENTUM_OVERRIDE",dir,entry:x.c,at:x.t,zone:z,noRetest:true};
 const touch=q.l<=z.hi&&q.h>=z.lo,reject=dir===1?q.c>z.hi&&q.c>q.o:q.c<z.lo&&q.c<q.o;if(touch&&reject)return{mode:"BREAKOUT_RETEST",dir,entry:q.c,at:q.t,breakAt:x.t,zone:z};}
 return null;}
@@ -42,9 +42,12 @@ let sweep=null,sweepIndex=-1;for(let j=Math.max(box.end+1,n-12);j<n-1;j++){const
 if(!sweep)return{state:"ACCUMULATION",box};
 const opposite=sweep.dir===1?box.lo:box.hi,dir=-sweep.dir;for(let j=sweepIndex+1;j<n;j++){const q=c[j],b=Math.abs(q.c-q.o),broke=dir===1?q.c>opposite&&q.c-q.o>=cfg.Momentum_ATR_Factor*a:q.c<opposite&&q.o-q.c>=cfg.Momentum_ATR_Factor*a;if(broke)return{state:"DISTRIBUTION",box,sweep,dir,entry:q.c,at:q.t,momentum:true};}
 return{state:"MANIPULATION",box,sweep,expectedDistributionDir:dir};}
+function lineEntry(c,p,cfg,a){const n=c.length,lines=[];if(p.upper)lines.push({line:p.upper,dir:1});if(p.lower)lines.push({line:p.lower,dir:-1});if(p.side==="upper")lines.push({line:p,dir:1});if(p.side==="lower")lines.push({line:p,dir:-1});
+for(const item of lines){const dir=item.dir,L=item.line,buf=a*cfg.ATR_Buffer_Multiplier;for(let b=Math.max(1,n-8);b<n;b++){const x=c[b],level=L.slope!==undefined?L.slope*b+L.intercept:L.at(b),clean=dir===1?x.c>level&&x.o<=level:x.c<level&&x.o>=level;if(!clean)continue;const z={lo:level-buf,hi:level+buf,dir,kinds:[p.type+"_TRENDLINE"],fresh:false};if(displacement(x,a,cfg,dir))return{mode:"MOMENTUM_OVERRIDE",dir,entry:x.c,at:x.t,zone:z,linePattern:p.type,noRetest:true};if(b===n-1)continue;const q=c[n-1],touch=q.l<=z.hi&&q.h>=z.lo,reject=dir===1?q.c>z.hi&&q.c>q.o:q.c<z.lo&&q.c<q.o;if(touch&&reject)return{mode:"BREAKOUT_RETEST",dir,entry:q.c,at:q.t,breakAt:x.t,zone:z,linePattern:p.type};}}
+return null;}
 function analyze(c,options){const cfg={...DEFAULTS,...(options||{})};if(!Array.isArray(c)||c.length<Math.max(40,cfg.Swing_Lookback*2+10))return{patterns:[],zones:[],amd:{state:"NONE"},entry:null,atr:0,config:cfg};
 const closed=c.slice(0,-1),a=atr(closed,14);if(!a)return{patterns:[],zones:[],amd:{state:"NONE"},entry:null,atr:0,config:cfg};const sw=fractals(closed,cfg.Swing_Lookback),patterns=linePatterns(closed,cfg,a),zones=zonePatterns(closed,cfg,a,sw),entries=zones.map(z=>zoneEntry(closed,z,cfg,a)).filter(Boolean),amdState=amd(closed,cfg,a,sw);
 if(amdState.state==="DISTRIBUTION")entries.push({mode:"AMD_DISTRIBUTION",dir:amdState.dir,entry:amdState.entry,at:amdState.at,amd:amdState});
 entries.sort((x,y)=>y.at-x.at);return{patterns,zones,amd:amdState,entry:entries[0]||null,atr:a,config:cfg};}
-return{DEFAULTS,atr,fractals,line,linePatterns,zeroCut,zonePatterns,zoneEntry,amd,analyze};
+return{DEFAULTS,atr,fractals,line,linePatterns,zeroCut,zonePatterns,zoneEntry,lineEntry,amd,analyze};
 });
