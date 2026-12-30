@@ -93,3 +93,22 @@ test('pattern engine exposes requested adjustable inputs and deterministic analy
   assert.ok(Array.isArray(result.patterns));
   assert.ok(Array.isArray(result.zones));
 });
+
+test('zone breakout momentum override triggers on the current closed candle without retest', () => {
+  const candles = Array.from({length:15},(_,i)=>({o:10,h:10.5,l:9.5,c:10.1,t:i}));
+  candles[14] = {o:10.5,h:13.1,l:10.4,c:13,t:14};
+  const result = PA.zoneEntry(candles,{lo:10,hi:11,dir:1},PA.DEFAULTS,1);
+  assert.equal(result.mode,'MOMENTUM_OVERRIDE');
+  assert.equal(result.noRetest,true);
+  assert.equal(result.dir,1);
+});
+
+test('AMD transitions from manipulation to opposite-side displacement distribution', () => {
+  const candles = Array.from({length:8},(_,i)=>({o:100,h:100.4,l:99.6,c:100,t:i}));
+  candles.push({o:100.1,h:101,l:99.9,c:100,t:8});
+  candles.push({o:100.1,h:100.3,l:98.1,c:98.2,t:9});
+  candles.push({o:98.2,h:98.5,l:97.8,c:98,t:10});
+  const result = PA.amd(candles,{AMD_Min_Bars:8,Range_Multiplier:1.2,Sweep_Buffer:.15,Momentum_ATR_Factor:1.5},1,[{i:5,p:100.3,type:'H'}]);
+  assert.equal(result.state,'DISTRIBUTION');
+  assert.equal(result.dir,-1);
+});
