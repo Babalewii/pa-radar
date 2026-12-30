@@ -1,7 +1,7 @@
 // Synthetic PA Radar - server scanner.
 // Runs once per call: node scan.js   (GitHub Actions calls it every 10 minutes)
 // Signals use the same engine as the web app. Needs env vars TG_TOKEN and TG_CHAT.
-const fs=require("fs");
+const fs=require("fs");\nconst PAEngine=require("./pattern-engine.js");\nconst PA_CFG={Swing_Lookback:Number(process.env.PA_SWING_LOOKBACK)||3,ATR_Buffer_Multiplier:Number(process.env.PA_ATR_BUFFER_MULTIPLIER)||.25,Momentum_ATR_Factor:Number(process.env.PA_MOMENTUM_ATR_FACTOR)||1.5,AMD_Min_Bars:Number(process.env.PA_AMD_MIN_BARS)||8};
 if(typeof WebSocket==="undefined")global.WebSocket=require("ws");
 let createCanvas=null;try{createCanvas=require("@napi-rs/canvas").createCanvas;}catch(e){}
 
@@ -154,7 +154,14 @@ function analyzeCRT(s,m5){
  }
  return best;
 }
-function analyze(s,m5){return analyzeCRT(s,m5);}
+function analyze(s,m5){
+ const pa=PAEngine.analyze(m5,PA_CFG),base=analyzeCRT(s,m5);
+ if(base){base.patterns=pa.patterns;base.patternZones=pa.zones;base.amd=pa.amd;base.entryMode=pa.entry?pa.entry.mode:"CRT_POI_RETEST";return base;}
+ if(!pa.entry)return null;
+ const e=pa.entry,z=e.zone||{lo:pa.amd.box.lo,hi:pa.amd.box.hi},dir=e.dir,entry=e.entry,sl=dir===1?z.lo-.2*pa.atr:z.hi+.2*pa.atr,risk=Math.abs(entry-sl);
+ if(!(risk>0))return null;
+ return{dir,z:{lo:z.lo,hi:z.hi,dir,kinds:[e.mode],fresh:false},score:70,sc:70,components:{pattern:20,zone:20,entry:20,context:10},stage:"TRIGGERED",entry,sl,t1:entry+dir*risk,t2:entry+dir*2*risk,rev:e.mode==="REJECTION",entryMode:e.mode,patterns:pa.patterns,patternZones:pa.zones,amd:pa.amd,poiScore:70,time:e.at,tg:{type:e.mode+" · "+(pa.amd.state||"PATTERN"),m5:{type:e.mode,at:e.at}}};
+}
 
 /* CRT replaces the legacy H4/H1/M15 setup engine. */
 // legacy analyze removed
