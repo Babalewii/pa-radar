@@ -109,25 +109,55 @@ function scoreSetup(c,dir,z,h4,pdOK,s15,entryOK,rr){
  const score=Math.min(100,htf+liq+structureScore+poi+displacement+entry+risk);
  return{score,components:{htf,liquidity:liq,structure:structureScore,poi,displacement,entry,risk}};
 }
-function analyze(s,m15){const h4=h4Info(s.h4),h1st=structure(s.h1.slice(0,-1),2),pd=pdInfo(s.h1),c=m15.slice(0,-1);
-if(!pd||!h4.tr||!h1st.tr||c.length<30)return null;
-const s15=structure(c,3),m15dir=s15.tr;if(!(h4.tr===h1st.tr&&m15dir===h4.tr))return null;
-const p=c[c.length-1].c,Z=zonesOf(c,s15,poiLevels(s)),a=ar(c),R=pd.hi-pd.lo,dir=h4.tr;
-const fib=dir===1?[pd.hi-.786*R,pd.hi-.5*R]:[pd.lo+.5*R,pd.lo+.786*R];
-const pdOK=dir===1?p<pd.eq:p>pd.eq;let best=null;
-for(const z of Z){if(z.dir!==dir)continue;const inz=p>=z.lo&&p<=z.hi,dist=inz?0:Math.min(Math.abs(p-z.lo),Math.abs(p-z.hi));
-if(!inz&&(dist>1.5*a||(dir===1?p<z.lo:p>z.hi)))continue;
-const sc=(z.kinds.length-1)+(z.fresh?1:0)+(z.hi>=fib[0]&&z.lo<=fib[1]?2:0)+pat(c,dir)+(h4.state==="CONTINUATION"?1:0);
-if(!best||sc>best.sc||(sc===best.sc&&dist<best.dist))best={z,sc,dist,inz};}
-if(!best)return null;
-const z=best.z,h=z.hi-z.lo,sl=dir===1?z.lo-.15*h-.1*a:z.hi+.15*h+.1*a,risk=Math.abs(p-sl);
-let t1=dir===1?pd.hi+.272*R:pd.lo-.272*R,t2=dir===1?pd.hi+.618*R:pd.lo-.618*R;
-if((t1-p)*dir<risk)t1=p+dir*1.5*risk;if((t2-p)*dir<=(t1-p)*dir)t2=p+dir*2.5*risk;
-const rr=Math.abs(t2-p)/risk,base=scoreSetup(c,dir,z,h4,pdOK,s15,false,rr);
-const last=s15.evs[s15.evs.length-1],rev=z.kinds.includes("QM")||h4.state==="REVERSAL"||!!(last&&last.type==="CHOCH"&&c.length-last.i<20);
-return{dir,z,sc:base.score,score:base.score,components:base.components,stage:best.inz&&pdOK?"ARMED":"WATCHING",entry:p,sl,t1,t2,rev,h4,pdOK,h1dir:h1st.tr,m15dir,poiScore:base.score};
+function analyzeCRT(s,m5){
+ const h1=Array.isArray(s.h1)?s.h1.slice(0,-1):[],c=Array.isArray(m5)?m5.slice(0,-1):[];
+ if(h1.length<8||c.length<40)return null;
+ const ref=h1[h1.length-1],prior=h1.slice(-21,-1);
+ const hr=ref.h-ref.l;if(!(hr>0))return null;
+ const avgH=prior.reduce((v,k)=>v+k.h-k.l,0)/(prior.length||1);
+ if(!(avgH>0)||hr<avgH*.35||hr>avgH*3.5)return null;
+ const av=atr(c,14);if(!(av>0))return null;
+ const st=structure(c,2),start=Math.max(0,c.length-45),end=c.length-5;
+ let best=null;
+ for(let ri=end;ri>=start;ri--){
+  const raid=c[ri],bull=raid.l<ref.l&&raid.c>ref.l&&raid.c<ref.h,bear=raid.h>ref.h&&raid.c<ref.h&&raid.c>ref.l;
+  if(!bull&&!bear)continue;
+  const dir=bull?1:-1;
+  const ev=st.evs.filter(e=>e.dir===dir&&e.i>ri&&e.i<c.length-1).pop();
+  if(!ev)continue;
+  let disp=-1;
+  for(let j=ev.i-1;j>ri;j--){const q=c[j],r=q.h-q.l;if(r>0&&Math.abs(q.c-q.o)/r>=.60&&r>=1.15*av&&(q.c-q.o)*dir>0){disp=j;break;}}
+  if(disp<0)continue;
+  let ob=-1;
+  for(let j=ev.i-1;j>ri&&j>=Math.max(ri+1,ev.i-8);j--){if(dir===1?c[j].c<c[j].o:c[j].c>c[j].o){ob=j;break;}}
+  if(ob<0)continue;
+  const z={lo:c[ob].l,hi:c[ob].h,dir,kinds:["CRT_POI"],fresh:true};
+  if(!(z.hi>z.lo))continue;
+  let ret=-1;
+  for(let j=Math.max(ev.i+1,c.length-4);j<c.length;j++){
+   const q=c[j],touch=q.l<=z.hi&&q.h>=z.lo,mid=(z.lo+z.hi)/2;
+   if(touch&&(dir===1?q.c>mid&&q.c>q.o:q.c<mid&&q.c<q.o)){ret=j;break;}
+  }
+  if(ret<0)continue;
+  const entry=c[ret].c,sl=dir===1?Math.min(raid.l,z.lo)-.15*av:Math.max(raid.h,z.hi)+.15*av;
+  const risk=Math.abs(entry-sl);if(!(risk>0))continue;
+  const edge=dir===1?ref.h:ref.l,edgeRR=Math.abs(edge-entry)/risk;
+  const rr=Math.max(2,edgeRR),t1=entry+dir*risk,t2=entry+dir*rr*risk;
+  const htf=(h1.slice(-4).every((q,i,a)=>i===0||(q.c-a[i-1].c)*dir>=0)?10:5);
+  const range=15,raidScore=20,dispScore=15,structureScore=15,retestScore=15,riskScore=edgeRR>=2?10:edgeRR>=1.5?5:0;
+  const score=range+raidScore+dispScore+structureScore+retestScore+htf+riskScore;
+  if(score<70)continue;
+  best={dir,z,score,sc:score,components:{range,raid:raidScore,displacement:dispScore,structure:structureScore,retest:retestScore,htf,risk:riskScore},
+   stage:"TRIGGERED",entry,sl,t1,t2,rev:true,h1Range:{hi:ref.h,lo:ref.l,eq:(ref.h+ref.l)/2},raidAt:raid.t,breakAt:c[ev.i].t,retestAt:c[ret].t,
+   tg:{type:"H1 CRT → M5 RAID/RECLAIM → DISPLACEMENT → BOS/CHoCH → POI RETEST",m5:{type:ev.type,at:c[ev.i].t}},time:c[ret].t,poiScore:score};
+  break;
+ }
+ return best;
 }
+function analyze(s,m5){return analyzeCRT(s,m5);}
 
+/* CRT replaces the legacy H4/H1/M15 setup engine. */
+// legacy analyze removed
 function poiLevels(s){const out=[],d=s.d1&&s.d1.length>1?s.d1[s.d1.length-2]:null,w=s.w1&&s.w1.length>1?s.w1[s.w1.length-2]:null;
 if(d)out.push({p:d.l,dir:1,kind:"PDL"},{p:d.h,dir:-1,kind:"PDH"});
 if(w)out.push({p:w.l,dir:1,kind:"PWL"},{p:w.h,dir:-1,kind:"PWH"});return out;}
@@ -153,21 +183,6 @@ return{pdh:Y.h,pdl:Y.l,pdm:(Y.h+Y.l)/2,R:Y.h-Y.l,bias,why,inside,mother:inside?Y
 // TP1 = nearest of Daily Open / PDM that is >=1R away (else 1.5R). TP2 = opposite extreme (else 2.5R).
 function tps(e,r,c1,t2){const k=c1.filter(x=>x[0]!=null&&x[0]-e>=r).sort((x,y)=>x[0]-y[0])[0]||[e+1.5*r,"1.5R"];
 const t1=k[0];return[t1,k[1],t2!=null&&t2-t1>=.5*r?t2:e+Math.max(2.5*r,t1-e+r)];}
-// Bullish-orientation scan: (1) PDL sweep + reclaim + BOS + pin/engulf, (2) daily wick fill continuation
-function scanBull(c,i0,lv,withBias,cfg){cfg=cfg||CFG;const n=c.length,st=structure(c,2),a=ar(c),P=c[n-1].c,out=[];
-const bos=st.evs.filter(e=>e.dir===1&&e.i>=i0);
-const patFrom=f=>{for(let i=n-1;i>=f;i--)if(pat(c.slice(0,i+1),1))return i;return -1;};
-const mk=(kind,f,lo)=>{const b=bos.filter(e=>e.i>f).pop(),pi=patFrom(f);if(!b||pi<0)return;
-const ci=Math.max(b.i,pi);if(n-1-ci>6)return;const av=atr(c.slice(0,ci+1)),e=c[ci].c,sl=lo-(cfg.legacy?.15*a:cfg.slAtr*av),r=e-sl;if(r<=0||P<=sl)return;
-if(!cfg.legacy&&kind==="SWEEP"&&e<=lv.pdl)return;
-const q=tps(e,r,[[lv.dopen,"DO"],[lv.pdm,"PDM"]],lv.pdh);
-if(!cfg.legacy&&((q[2]-e)/r<cfg.minRR2||r>cfg.maxRiskAtr*av))return;
-out.push({kind,entry:e,sl,tp1:q[0],tp1s:q[1],tp2:q[2],t:c[ci].t,ts:c[f].t});};
-let f=-1,lo=1e18;for(let i=i0;i<n;i++)if(c[i].l<lv.pdl){if(f<0)f=i;lo=Math.min(lo,c[i].l);}
-if(f>=0){if(P>lv.pdl&&(cfg.legacy||!cfg.biasGate||withBias))mk("SWEEP",f,lo);}
-else if(withBias&&lv.dopen!=null){let d=i0,lw=1e18;for(let i=i0;i<n;i++)if(c[i].l<lw){lw=c[i].l;d=i;}
-if(lw<lv.dopen&&lw<=lv.pdm)mk("WICK",d,lw);}
-return out;}
 // ===== CHART PATTERNS (breakout close of a 15M candle) + QM RETEST =====
 function chartPatterns(c,cfg){const n=c.length,out=[];if(n<60)return out;
 const a=atr(c),S=swings(c.slice(-160),3).map(s=>({...s,i:s.i+Math.max(0,n-160)})),H=S.filter(s=>s.t==="H"),L=S.filter(s=>s.t==="L");
@@ -228,23 +243,7 @@ if(!touch(k)||c.slice(z.i+1,i).some(q=>touch(d===-1?q.h:q.l))||(c[i].c-x.p)*d<=0
 add("QM_RETEST",d,i,k,Math.abs(c[i].c-z.p),[[x,o,y,z].map(s=>pt(s.i,s.p)),[pt(x.i,x.p),pt(i,x.p)]]);break;}}
 return out;}
 function safePatterns(c,cfg){try{return chartPatterns(c,cfg);}catch(e){console.warn("pattern error",e.message);return[];}}
-function daily(d1,m15,day0,cfg){cfg=cfg||CFG;day0=day0||D0();const lv=dayLevels(d1,day0,cfg);if(!lv)return null;
-const f0=m15.find(k=>k.t>=day0);if(lv.dopen==null&&f0)lv.dopen=f0.o;
-const c=m15.slice(0,-1),i0=c.findIndex(k=>k.t>=day0),res={lv,sigs:[]};if(i0<0||c.length<30)return res;
-const buf=cfg.legacy?.15*ar(c):cfg.slAtr*atr(c),sigs=[];
-scanBull(c,i0,lv,lv.bias==="BULLISH",cfg).forEach(x=>sigs.push({...x,dir:1}));
-const mc=c.map(k=>({o:-k.o,h:-k.l,l:-k.h,c:-k.c,t:k.t})),ml={pdh:-lv.pdl,pdl:-lv.pdh,pdm:-lv.pdm,R:lv.R,dopen:lv.dopen==null?null:-lv.dopen};
-scanBull(mc,i0,ml,lv.bias==="BEARISH",cfg).forEach(x=>sigs.push({...x,dir:-1,entry:-x.entry,sl:-x.sl,tp1:-x.tp1,tp2:-x.tp2}));
-if(lv.inside){const M=lv.mother,mid=(M.h+M.l)/2,n=c.length,P=c[n-1].c;
-for(let i=i0;i<n;i++){const k=c[i],d=k.c>M.h?1:k.c<M.l?-1:0;if(!d)continue;
-if(n-1-i<=6&&(d===1?P>M.h:P<M.l)){const e=k.c,sl=mid-d*buf,r=(e-sl)*d;
-if(r>0&&(cfg.legacy||r<=cfg.maxRiskAtr*atr(c)))sigs.push({kind:"INSIDE",dir:d,entry:e,sl,tp1:e+d*1.5*r,tp1s:"1.5R",tp2:e+d*Math.max(2.5*r,M.h-M.l),t:k.t,ts:k.t});}
-break;}}
-sigs.forEach(x=>{x.type=x.kind==="SWEEP"?(x.dir===1?"PDL Sweep + 15M Bullish BOS":"PDH Sweep + 15M Bearish BOS"):x.kind==="WICK"?"Daily Wick Fill + 15M "+(x.dir===1?"Bullish":"Bearish")+" BOS":"Inside Bar Breakout ("+(x.dir===1?"long":"short")+")";
-x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);});
-if(!cfg.legacy)safePatterns(c,cfg).forEach(x=>{if(c.findIndex(k=>k.t===x.t)<i0||(cfg.biasGate&&lv.bias===(x.dir===1?"BEARISH":"BULLISH")))return;
-x.type=x.kind.replace(/_/g," ")+" ("+(x.dir===1?"long":"short")+")";x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);sigs.push(x);});
-res.sigs=sigs.filter(x=>cfg.legacy||!["SWEEP","WICK","INSIDE"].includes(x.kind)).sort((a,b)=>b.t-a.t);return res;}
+function daily(d1,m5,day0,cfg){cfg=cfg||CFG;day0=day0||D0();const lv=dayLevels(d1,day0,cfg);return lv?{lv,sigs:[]}:null;}
 
 // ===== DATA =====
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let rid=0;
@@ -366,18 +365,18 @@ lines:[{p:dd.lv.pdh,l:"PDH",c:"#f59e0b"},{p:dd.lv.pdl,l:"PDL",c:"#38bdf8"}]}});}
 function collectScan(sym,a,m,out){if(!STAGES.includes(a.stage))return;const rk=Math.abs(a.entry-a.sl);
 out.push({key:"S|"+sym+"|"+a.dir+"|"+a.z.lo.toPrecision(7)+"|"+a.z.hi.toPrecision(7)+"|"+a.stage,sym,from:m[m.length-1].t,m,r:{kind:"SCAN",dir:a.dir,name:a.name,entry:a.entry,sl:a.sl,tp1:a.t1,tp2:a.t2,tp1s:"",t:m[m.length-1].t,
 rr1:Math.abs(a.t1-a.entry)/rk,rr2:Math.abs(a.t2-a.entry)/rk,type:"Scanner · "+a.stage+" · "+a.z.kinds.join(" + ")+" ("+(a.rev?"reversal":"continuation")+")",
-sub:"M15 zone "+fx(a.z.lo)+" - "+fx(a.z.hi)+" · "+a.time,
-extra:(a.tg?"Trigger: M5 "+a.tg.m5.type+" + M1 "+a.tg.m1.type:"Armed, waiting for M1/M5 trigger")+" · POI "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}}});}
+sub:"H1 CRT / M5 POI "+fx(a.z.lo)+" - "+fx(a.z.hi)+" · "+a.time,
+extra:(a.tg?"CRT confirmation: M5 "+a.tg.m5.type:"CRT retest pending")+" · Score "+a.poiScore+"/100",when:a.time,zone:{lo:a.z.lo,hi:a.z.hi,dir:a.dir}}});}
 
 async function scanSymbol(ws,sym,out){const s={};
 s.h4=await getC(ws,sym,"H4");await sleep(DELAY);s.h1=await getC(ws,sym,"H1");await sleep(DELAY);
 try{s.d1=await getC(ws,sym,"D1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 try{s.w1=await getC(ws,sym,"W1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
-const m=await getC(ws,sym,"M15");await sleep(DELAY);
+const m=await getC(ws,sym,"M5");await sleep(DELAY);
 let a=null;try{a=analyze(s,m);}catch(e){console.log("analyze error",sym,e.message);}
 let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){console.log("daily error",sym,e.message);}
 if(dd)collectDaily(sym,dd,m,out);
-if(a){if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir,a.z);if(tg){a.stage="TRIGGERED";a.tg=tg;a.components.entry=10;a.score=Math.min(100,a.score+10);a.sc=a.score; a.poiScore=a.score;}}
+if(a){
 }}
 
 async function scanAll(ws){const out=[];await CT.discover(ws,WATCH,OPEN,{V,BC,SJ,SY});
@@ -423,4 +422,4 @@ if(scanFailed||trackFailed)process.exitCode=1;}
 
 if(require.main===module){setTimeout(()=>{console.log("Run timed out.");process.exit(1);},7*60*1000).unref();
 main().catch(e=>{console.log("fatal:",e.message);process.exit(1);});}
-module.exports={judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,entrySequence,scoreSetup,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
+module.exports={judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,entrySequence,scoreSetup,analyzeCRT,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
