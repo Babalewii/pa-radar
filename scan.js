@@ -374,8 +374,8 @@ const m=await getC(ws,sym,"M5");await sleep(DELAY);
 let a=null;try{a=analyze(s,m);}catch(e){console.log("analyze error",sym,e.message);}
 let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){console.log("daily error",sym,e.message);}
 if(dd)collectDaily(sym,dd,m,out);
-if(a){
-}}
+if(a)collectScan(sym,a,m,out);
+}
 
 async function scanAll(ws){const out=[];await CT.discover(ws,WATCH,OPEN,{V,BC,SJ,SY});
 const syms=Object.keys(WATCH).filter(s=>OPEN[s]!==false);let i=0,fatal=null,ok=0;
