@@ -39,3 +39,10 @@ Optional Actions variables:
 CI validates Node syntax, the embedded browser JavaScript syntax, and unit tests. Passing CI does **not** prove profitable performance, correct broker symbol coverage, real-time feed parity, Telegram delivery, or cTrader credentials. Run demo observation and out-of-sample performance validation before relying on alerts.
 
 The radar is an analysis/alerting tool. It does not place orders. Scores are confluence ranks, not win probabilities or guarantees.
+
+
+## CRT engine (H1 reference / M5 confirmation)
+
+The active setup engine uses the last fully closed H1 candle as the reference range. A valid setup requires an H1 range raid and reclaim, M5 directional displacement, M5 BOS/CHoCH, and a subsequent POI retest/rejection. Signals below 70/100 are rejected. Wick and standalone Sweep setup generators have been removed; a reference-range raid is only an internal prerequisite of CRT and is never emitted as a standalone signal.
+
+The scheduled cTrader scanner and browser dashboard use the same CRT sequence on their respective market-data feeds. The daily-pattern panel no longer generates legacy daily Wick/Sweep/Inside signals. This is a strategy change, not evidence of profitability; validate with out-of-sample data and demo observation.
