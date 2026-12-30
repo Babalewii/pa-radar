@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { entrySequence, scoreSetup, analyzeCRT } = require('../scan.js');\nconst PA = require('../pattern-engine.js');
+const { entrySequence, scoreSetup, analyzeCRT } = require('../scan.js');
+const PA = require('../pattern-engine.js');
 
 test('entrySequence rejects missing/invalid POIs and insufficient candle history', () => {
   assert.equal(entrySequence([], 1, {lo:1,hi:2}), null);
