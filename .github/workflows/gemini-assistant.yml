@@ -23,20 +23,35 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Configure Gemini CLI folder trust
+      - name: Configure Gemini CLI settings
         run: |
           mkdir -p ~/.gemini
-          echo '{"security":{"folderTrust":{"enabled":false}}}' > ~/.gemini/settings.json
+          cat << 'EOF' > ~/.gemini/settings.json
+          {
+            "security": {
+              "folderTrust": {
+                "enabled": false
+              }
+            },
+            "tools": {
+              "allowed": [
+                "run_shell_command"
+              ]
+            }
+          }
+          EOF
 
       - name: Run Gemini CLI
         uses: google-github-actions/run-gemini-cli@v0
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          model: gemini-2.5-flash
           prompt: |
             You are an expert algorithmic trading developer working on Babalewii/pa-radar.
-            Inspect the repository files (especially scan.js, ctrader.js, index.html, and results.json).
+            Inspect the repository files (especially scan.js, ctrader.js, index.html, and results.json) in minimal tool calls.
             Follow the user's request in the GitHub issue or comment.
-            When making code changes, create a new branch, commit the changes cleanly, and open a Pull Request with a clear summary of the changes.
+            When making code changes, create a new branch using git, commit the changes cleanly, push the branch, and open a Pull Request using `gh pr create` with a clear summary of the changes.
