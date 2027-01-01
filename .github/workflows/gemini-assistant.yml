@@ -1,0 +1,36 @@
+name: 'Gemini Code Assistant'
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  gemini-cli:
+    if: |
+      github.actor != 'github-actions[bot]' &&
+      (contains(github.event.comment.body, '@gemini-cli') || contains(github.event.issue.body, '@gemini-cli'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gemini CLI
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          prompt: |
+            You are an expert algorithmic trading developer working on Babalewii/pa-radar.
+            Inspect the repository files (especially scan.js, ctrader.js, index.html, and results.json).
+            Follow the user's request in the GitHub issue or comment.
+            When making code changes, create a new branch, commit the changes cleanly, and open a Pull Request with a clear summary of the changes.
