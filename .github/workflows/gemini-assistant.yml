@@ -23,6 +23,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Configure Gemini CLI folder trust
+        run: |
+          mkdir -p ~/.gemini
+          echo '{"security":{"folderTrust":{"enabled":false}}}' > ~/.gemini/settings.json
+
       - name: Run Gemini CLI
         uses: google-github-actions/run-gemini-cli@v0
         env:
