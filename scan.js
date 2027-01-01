@@ -382,6 +382,17 @@ function collect5m(sym,m5,bias,out){const now=Date.now()/1000,c=m5.slice(0,-1);i
 for(const x of safePatterns(c,CFG)){if(now-(x.t+300)>CFG.regMaxAge||bias===(x.dir===1?"BEARISH":"BULLISH"))continue;const rk=Math.abs(x.entry-x.sl);
 out.push({key:"M5|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t,sym,from:x.t+300,m:m5,r:{...x,kind:"M5_"+x.kind,name:nm(sym),type:"5M early entry · "+x.kind.replace(/_/g," ")+" · "+x.view,
 rr1:Math.abs(x.tp1-x.entry)/rk,rr2:Math.abs(x.tp2-x.entry)/rk,sub:"M5 · "+utc(x.t+300),when:utc(x.t+300)}});}}
+// ===== CONTINUATION: H1 trend, 38-79% pullback, M15 break back in trend direction =====
+function continuation(h1,m15){const st=structure(h1,3),d=st.tr;if(!d||m15.length<30)return null;
+const f=d===1?h1:h1.map(k=>({t:k.t,o:-k.o,h:-k.l,l:-k.h,c:-k.c})),c=d===1?m15:m15.map(k=>({t:k.t,o:-k.o,h:-k.l,l:-k.h,c:-k.c}));
+let hi=Math.max(0,f.length-60);for(let i=hi+1;i<f.length;i++)if(f[i].h>f[hi].h)hi=i;let lo=Math.max(0,hi-60);for(let i=lo+1;i<=hi;i++)if(f[i].l<f[lo].l)lo=i;
+const top=f[hi].h,base=f[lo].l,R=top-base;if(!(R>3*atr(f)))return null;
+const pb=c.filter(k=>k.t>=f[hi].t+3600);if(pb.length<4)return null;const low=Math.min(...pb.map(k=>k.l)),depth=(top-low)/R;if(depth<.382||depth>.79)return null;
+const ev=structure(c,2).evs.pop();if(!ev||ev.dir!==1||ev.i<c.length-2)return null;
+const k=c[c.length-1],e=k.c,sl=low-.25*atr(c),r=e-sl;if(!(r>0)||k.c<=k.o||(top-e)<1.5*r)return null;
+return{dir:d,entry:d*e,sl:d*sl,tp1:d*(e+r),tp2:d*top,t:k.t,leg:f[hi].t};}
+function collectContinuation(sym,h1,m,out){const x=continuation(h1.slice(0,-1),m.slice(0,-1));if(!x||Date.now()/1000-(x.t+900)>CFG.regMaxAge)return;const rk=Math.abs(x.entry-x.sl);
+out.push({key:"C|"+sym+"|"+x.dir+"|"+x.leg,sym,from:x.t+900,m,r:{...x,kind:"CONTINUATION",name:nm(sym),type:"Continuation · H1 trend pullback → M15 break",tp1s:"1R",rr1:1,rr2:Math.abs(x.tp2-x.entry)/rk,sub:"M15 · "+utc(x.t+900),when:utc(x.t+900)}});}
 function tgCaption(r){const d=r.dir===1,z=ez(r),w=d?z.hi:z.lo,rk=Math.abs(w-r.sl),w1=Math.abs(r.tp1-w)/rk,w2=Math.abs(r.tp2-w)/rk;
 return(d?"🟢 <b>LONG":"🔴 <b>SHORT")+" · "+r.name+"</b>\n"+r.type+"\n\nEntry zone: <code>"+fx(z.lo)+" – "+fx(z.hi)+"</code>\nSL: <code>"+fx(r.sl)+"</code>\nTP1: <code>"+fx(r.tp1)+"</code>"+(r.tp1s?" ("+r.tp1s+")":"")+"\nTP2: <code>"+fx(r.tp2)+"</code>\nR:R "+r.rr1.toFixed(1)+" / "+r.rr2.toFixed(1)+" (worst fill "+w1.toFixed(1)+" / "+w2.toFixed(1)+")"+(r.pending?"\n⏳ FORMING: "+(d?"BUY":"SELL")+" STOP at <code>"+fx(r.entry)+"</code>. Not live until price gets there. Valid 4h.":"\nSkip if price is already past <code>"+fx(w)+"</code>")+(r.extra?"\n"+r.extra:"")+"\n🕒 "+r.when;}
 
@@ -412,6 +423,7 @@ try{collectStructure(sym,s.h1,m,out);}catch(e){console.log("structure error",sym
 let a=null;try{a=analyze(s,m);}catch(e){console.log("analyze error",sym,e.message);}
 let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){console.log("daily error",sym,e.message);}
 if(dd)collectDaily(sym,dd,m,out);
+try{collectContinuation(sym,s.h1,m,out);}catch(e){console.log("continuation error",sym,e.message);}
 try{const m5=await getC(ws,sym,"M5");await sleep(DELAY);collect5m(sym,m5,dd&&dd.lv.bias,out);}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;console.log("5m error",sym,e.message);}
 if(a){try{if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir,a.z);if(tg){a.stage="TRIGGERED";a.tg=tg;a.components.entry=10;a.score=Math.min(100,a.score+10);a.sc=a.score;a.poiScore=a.score;}}
 a.name=nm(sym);a.time=utc(m[m.length-2].t+900);collectScan(sym,a,m,out);}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;console.log("scanner error",sym,e.message);}}}
@@ -459,4 +471,4 @@ if(scanFailed||trackFailed)process.exitCode=1;}
 
 if(require.main===module){setTimeout(()=>{console.log("Run timed out.");process.exit(1);},7*60*1000).unref();
 main().catch(e=>{console.log("fatal:",e.message);process.exit(1);});}
-module.exports={collect5m,mapPNG,collectStructure,judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,entrySequence,scoreSetup,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
+module.exports={continuation,collect5m,mapPNG,collectStructure,judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,entrySequence,scoreSetup,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
