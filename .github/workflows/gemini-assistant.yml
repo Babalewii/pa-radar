@@ -45,11 +45,11 @@ jobs:
         uses: google-github-actions/run-gemini-cli@v0
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
-          model: gemini-2.5-flash
           prompt: |
             You are an expert algorithmic trading developer working on Babalewii/pa-radar.
             Inspect the repository files (especially scan.js, ctrader.js, index.html, and results.json) in minimal tool calls.
