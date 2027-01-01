@@ -17,7 +17,7 @@ const REAL={frxEURUSD:["EUR/USD",FX],frxGBPUSD:["GBP/USD",FX],frxUSDJPY:["USD/JP
 frxXAUUSD:["Gold XAU/USD",MET],frxBROUSD:["Brent Oil",EN],frxWTIUSD:["WTI Crude",EN],OTC_NDX:["Nasdaq 100",IDX],OTC_DJI:["US 30",IDX],OTC_SPC:["S&P 500",IDX],cryBTCUSD:["BTC/USD",CRY]};
 Object.assign(WATCH,REAL);
 const OPEN={};let lastDisc=0;
-const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:180,M15:400,M5:120,M1:120};
+const G={W1:604800,D1:86400,H4:14400,H1:3600,M15:900,M5:300,M1:60},N={W1:30,D1:30,H4:100,H1:300,M15:400,M5:200,M1:120};
 
 // ===== ENGINE (closed candles only; c={o,h,l,c,t}) =====
 function swings(c,k){const S=[];for(let i=k;i<c.length-k;i++){let H=1,L=1;for(let j=i-k;j<=i+k;j++){if(j===i)continue;if(c[j].h>=c[i].h)H=0;if(c[j].l<=c[i].l)L=0;}
@@ -135,7 +135,7 @@ if(w)out.push({p:w.l,dir:1,kind:"PWL"},{p:w.h,dir:-1,kind:"PWH"});return out;}
 // Levels come from closed D1 candles (00:00 UTC). Setups come from closed M15 candles of the current UTC day.
 // Bearish setups reuse the bullish logic on a price-inverted copy of the candles (no duplicated code).
 // ===== RULES: keep identical to index.html =====
-const CFG={biasGate:1,slAtr:.5,minRR2:2,maxRiskAtr:6,expirySec:86400,cooldownSec:14400,sameDirLoss:1,autoOffN:6,autoOffR:-3,regMaxAge:1200,legacy:0,forming:1,pendingSec:14400,maxPerRun:10};
+const CFG={biasGate:1,slAtr:.5,minRR2:2,maxRiskAtr:6,expirySec:86400,cooldownSec:14400,sameDirLoss:1,autoOffN:6,autoOffR:-3,regMaxAge:1200,legacy:0,forming:0,pendingSec:14400,maxPerRun:10};
 const atr=(c,n=14)=>{const x=c.slice(-n-1);let t=0;for(let i=1;i<x.length;i++){const q=x[i],p=x[i-1];t+=Math.max(q.h-q.l,Math.abs(q.h-p.c),Math.abs(q.l-p.c));}return t/((x.length-1)||1);};
 const sessOf=t=>{const h=new Date(t*1000).getUTCHours();return h<4?"Asia / early manipulation":h<7?"Asia":h<10?"London":h<16?"New York":"Late";};
 const D0=()=>Math.floor(Date.now()/864e5)*86400;
@@ -170,7 +170,7 @@ if(lw<lv.dopen&&lw<=lv.pdm)mk("WICK",d,lw);}
 return out;}
 // ===== CHART PATTERNS (breakout close of a 15M candle) + QM RETEST =====
 function chartPatterns(c,cfg){const n=c.length,out=[];if(n<60)return out;
-const a=atr(c),S=swings(c.slice(-160),3).map(s=>({...s,i:s.i+Math.max(0,n-160)})),H=S.filter(s=>s.t==="H"),L=S.filter(s=>s.t==="L");
+const a=atr(c),S=swings(c.slice(-160).map(k=>cfg.line?{h:k.c,l:k.c}:k),3).map(s=>({...s,i:s.i+Math.max(0,n-160)})),H=S.filter(s=>s.t==="H"),L=S.filter(s=>s.t==="L");
 const pt=(i,p)=>[c[i].t,p];const add=(kind,d,i,stop,move,draw,lvl)=>{const pend=lvl!==undefined,e=pend?lvl:c[i].c,sl=stop-d*cfg.slAtr*a,r=(e-sl)*d;
 if(r<=0||r>cfg.maxRiskAtr*a||move<1.2*r||(c[n-1].c-sl)*d<=0||(pend&&(e-c[n-1].c)*d<=0)||out.some(x=>x.dir===d))return;
 out.push({kind,dir:d,entry:e,sl,tp1:e+d*r,tp1s:"1R",tp2:e+d*move,t:c[i].t,ts:c[i].t,draw,pending:pend});};
@@ -227,7 +227,11 @@ const i=n-1,touch=k=>(k-x.p)*d<=.25*a,k=d===-1?c[i].h:c[i].l;
 if(!touch(k)||c.slice(z.i+1,i).some(q=>touch(d===-1?q.h:q.l))||(c[i].c-x.p)*d<=0||!pat(c,d))break;
 add("QM_RETEST",d,i,k,Math.abs(c[i].c-z.p),[[x,o,y,z].map(s=>pt(s.i,s.p)),[pt(x.i,x.p),pt(i,x.p)]]);break;}}
 return out;}
-function safePatterns(c,cfg){try{return chartPatterns(c,cfg);}catch(e){console.warn("pattern error",e.message);return[];}}
+// Candles first, then the line (close) view verifies. Line-only finds need a confirming candle.
+function viewPatterns(c,cfg){const A=chartPatterns(c,cfg),B=chartPatterns(c,{...cfg,line:1});
+A.forEach(x=>x.view=B.some(y=>y.dir===x.dir)?"candles + line agree":"candles only");
+B.forEach(y=>{if(!A.some(x=>x.dir===y.dir)&&pat(c.filter(k=>k.t<=y.t),y.dir))A.push({...y,view:"line view + candle confirmation"});});return A;}
+function safePatterns(c,cfg){try{return viewPatterns(c,cfg);}catch(e){console.warn("pattern error",e.message);return[];}}
 function daily(d1,m15,day0,cfg){cfg=cfg||CFG;day0=day0||D0();const lv=dayLevels(d1,day0,cfg);if(!lv)return null;
 const f0=m15.find(k=>k.t>=day0);if(lv.dopen==null&&f0)lv.dopen=f0.o;
 const c=m15.slice(0,-1),i0=c.findIndex(k=>k.t>=day0),res={lv,sigs:[]};if(i0<0||c.length<30)return res;
@@ -243,11 +247,12 @@ break;}}
 sigs.forEach(x=>{x.type=x.kind==="SWEEP"?(x.dir===1?"PDL Sweep + 15M Bullish BOS":"PDH Sweep + 15M Bearish BOS"):x.kind==="WICK"?"Daily Wick Fill + 15M "+(x.dir===1?"Bullish":"Bearish")+" BOS":"Inside Bar Breakout ("+(x.dir===1?"long":"short")+")";
 x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);});
 if(!cfg.legacy)safePatterns(c,cfg).forEach(x=>{if(c.findIndex(k=>k.t===x.t)<i0||(cfg.biasGate&&lv.bias===(x.dir===1?"BEARISH":"BULLISH")))return;
-x.type=x.kind.replace(/_/g," ")+" ("+(x.dir===1?"long":"short")+")";x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);sigs.push(x);});
+x.type=x.kind.replace(/_/g," ")+" ("+(x.dir===1?"long":"short")+") · "+x.view;x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);sigs.push(x);});
 res.sigs=sigs.filter(x=>cfg.legacy||!["SWEEP","WICK","INSIDE"].includes(x.kind)).sort((a,b)=>b.t-a.t);return res;}
 
 // ===== DATA =====
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let rid=0;
+const E=require("./engine");
 const CT=require("./ctrader");
 const getC=(ws,sym,tf,cnt)=>CT.getC(ws,sym,tf,cnt||N[tf]);
 async function trigger(ws,sym,dir,z,fetchCandles){const out={};for(const tf of["M5","M1"]){await sleep(DELAY);const c=(await getC(ws,sym,tf)).slice(0,-1);const q=entrySequence(c,dir,z);if(!q)return null;out[tf]=q;}return{type:"DISPLACEMENT → BOS/CHoCH → POI RETEST",m5:out.M5,m1:out.M1};}
@@ -301,7 +306,7 @@ function summary(){const C=Object.values(RS.sigs).filter(s=>s.status!=="OPEN"&&s
 const agg=L=>{const w=L.filter(s=>s.tp1At||["WIN","BE","TP1"].includes(s.status)).length,R=L.reduce((a,s)=>a+s.r,0);return{n:L.length,wr:w/L.length*100,R,avg:R/L.length};};
 const fmt=(k,a)=>k+": "+a.n+" trades, "+a.wr.toFixed(0)+"% hit TP1, "+fr(a.R)+" total, "+fr(a.avg)+" avg";
 const by={};C.forEach(s=>(by[s.kind]=by[s.kind]||[]).push(s));
-return"📊 <b>Track record</b>\n"+fmt("All",agg(C))+"\n"+Object.keys(by).sort().map(k=>fmt(k,agg(by[k]))).join("\n")+"\nStill open: "+Object.values(RS.sigs).filter(s=>s.status==="OPEN").length;}
+return"📊 <b>Track record (since 1 Jan 2027)</b>\n"+fmt("All",agg(C))+"\n"+Object.keys(by).sort().map(k=>fmt(k,agg(by[k]))).join("\n")+"\nStill open: "+Object.values(RS.sigs).filter(s=>s.status==="OPEN").length;}
 async function report(done){for(const s of done){await tgSend(outcomeLine(s),null);await sleep(1500);}
 const sm=summary(),day=Math.floor(Date.now()/864e5);if(sm)console.log(sm.replace(/<[^>]+>/g,""));
 if(sm&&RS.sumDay!==day){if(await tgSend(sm,null))RS.sumDay=day;}}
@@ -348,6 +353,35 @@ g.textAlign="left";g.font="bold 24px sans-serif";g.fillStyle=d===1?"#34d399":"#f
 g.font="14px sans-serif";g.fillStyle="#94a3b8";g.fillText(o.sub||"",L+8,50);
 g.font="12px sans-serif";g.fillStyle="#475569";g.fillText("Synthetic PA Radar",L+8,H-10);
 return cv.toBuffer("image/png");}
+function mapPNG(h1,r){if(!createCanvas)return null;
+const W=1000,H=600,R=90,T=60,cv=createCanvas(W,H),g=cv.getContext("2d"),m=r.map,cs=h1.slice(-200),n=cs.length,pw=W-R-230;
+const ps=[...cs.flatMap(k=>[k.h,k.l]),m.choch.lo,m.choch.hi,r.sl,r.tp2];let hi=Math.max(...ps),lo=Math.min(...ps);const p=(hi-lo)*.05;hi+=p;lo-=p;
+const y=v=>T+(hi-v)/(hi-lo)*(H-T-20),x=i=>10+pw*(i+.5)/n,ix=t=>(t-cs[0].t)/3600,X=t=>{let i=cs.findIndex(k=>k.t>=t);return x(i<0?n-1:i);};
+const text=(s,a,b,c)=>{g.fillStyle=c||"#e2e8f0";g.font="13px sans-serif";g.fillText(s,a,b);};
+const path=(pts,c,dash)=>{g.strokeStyle=c;g.lineWidth=2;g.setLineDash(dash?[6,4]:[]);g.beginPath();pts.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.stroke();g.setLineDash([]);};
+g.fillStyle="#000";g.fillRect(0,0,W,H);g.textBaseline="middle";g.textAlign="left";
+for(let i=0;i<=6;i++){const v=lo+(hi-lo)*i/6;text(fx(v),W-R+8,y(v),"#94a3b8");}
+cs.forEach((k,i)=>{const c=k.c>=k.o?"#10b981":"#f43f5e";g.fillStyle=g.strokeStyle=c;g.lineWidth=1;g.beginPath();g.moveTo(x(i),y(k.h));g.lineTo(x(i),y(k.l));g.stroke();g.fillRect(x(i)-1.2,y(Math.max(k.o,k.c)),2.4,Math.max(1,Math.abs(y(k.o)-y(k.c))));});
+const box=(z,c,label)=>{const a=Math.max(10,X(m.bos.t)-160);g.fillStyle=c;g.fillRect(a,y(z.hi),10+pw+30-a,Math.max(3,y(z.lo)-y(z.hi)));text(label+" ("+fx(z.lo)+" - "+fx(z.hi)+")",a,y(z.hi)-10);};
+box(m.choch,"rgba(239,68,68,.45)",r.side<0?"Swing high / CHoCH":"Swing low / CHoCH");
+box(m.zone,"rgba(245,158,11,.45)",r.side<0?"Broken support > resistance":"Broken resistance > support");
+if(m.line){const L=m.line,start=Math.max(L.x.t,cs[0].t),at=t=>L.x.p+(L.y.p-L.x.p)*(t-L.x.t)/(L.y.t-L.x.t);
+path([[X(start),y(at(start))],[X(L.end.t),y(L.end.p)]],"#fff");text("Trendline",X(start)+6,y(at(start))-10);}
+text("BoS "+fx(m.bos.p),X(m.bos.t)-40,y(m.bos.p)+(r.side<0?30:-30),"#f87171");
+const x0=x(n-1),z=y((m.zone.lo+m.zone.hi)/2),s=r.side,arrow=(pts,c,l)=>{path(pts,c,true);const e=pts[pts.length-1];g.fillStyle=c;g.beginPath();g.arc(e[0],e[1],5,0,7);g.fill();text(l,e[0]+8,e[1],c);};
+arrow([[x0,z-s*25],[x0+30,z],[x0+55,z-s*18],[x0+80,y((s<0?r.scA:r.scA))]],s<0?"#f87171":"#34d399","A: retest"+(r.scenario==="A"?" (LIVE)":""));
+arrow([[x0,z-s*25],[x0+25,z+s*20],[x0+50,z],[x0+80,y((m.choch.lo+m.choch.hi)/2)]],s<0?"#34d399":"#f87171","B: reclaim"+(r.scenario==="B"?" (LIVE)":""));
+g.font="bold 22px sans-serif";g.fillStyle=r.dir===1?"#34d399":"#fb7185";g.fillText((r.dir===1?"BUY ":"SELL ")+r.name+" · H1 structure",10,22);
+text("Entry "+fx(r.entry)+"  SL "+fx(r.sl)+"  TP1 "+fx(r.tp1)+"  TP2 "+fx(r.tp2),10,46);
+return cv.toBuffer("image/png");}
+function collectStructure(sym,h1,m,out){const now=Date.now()/1000,c=m.slice(0,-1);
+for(const s of E.analyze(h1.slice(0,-1),c)){const q=s.sig;if(!q||now-(q.t+900)>CFG.regMaxAge)continue;const rk=Math.abs(q.entry-q.sl);
+out.push({key:"H|"+sym+"|"+q.scenario+"|"+s.map.bos.t,sym,from:q.t+900,m,h1:h1.slice(0,-1),r:{...q,kind:"STRUCTURE",side:s.side,map:s.map,scA:q.scenario==="A"?q.tp1:s.map.zone.lo+s.map.zone.hi-s.map.choch.lo,name:nm(sym),tp1s:"1R",rr1:Math.abs(q.tp1-q.entry)/rk,rr2:Math.abs(q.tp2-q.entry)/rk,
+type:"H1 structure · "+(q.scenario==="A"?"A: Retest & Rejection":"B: Reclaim"),when:utc(q.t+900)}});}}
+function collect5m(sym,m5,bias,out){const now=Date.now()/1000,c=m5.slice(0,-1);if(c.length<60)return;
+for(const x of safePatterns(c,CFG)){if(now-(x.t+300)>CFG.regMaxAge||bias===(x.dir===1?"BEARISH":"BULLISH"))continue;const rk=Math.abs(x.entry-x.sl);
+out.push({key:"M5|"+sym+"|"+x.kind+"|"+x.dir+"|"+x.t,sym,from:x.t+300,m:m5,r:{...x,kind:"M5_"+x.kind,name:nm(sym),type:"5M early entry · "+x.kind.replace(/_/g," ")+" · "+x.view,
+rr1:Math.abs(x.tp1-x.entry)/rk,rr2:Math.abs(x.tp2-x.entry)/rk,sub:"M5 · "+utc(x.t+300),when:utc(x.t+300)}});}}
 function tgCaption(r){const d=r.dir===1,z=ez(r),w=d?z.hi:z.lo,rk=Math.abs(w-r.sl),w1=Math.abs(r.tp1-w)/rk,w2=Math.abs(r.tp2-w)/rk;
 return(d?"🟢 <b>LONG":"🔴 <b>SHORT")+" · "+r.name+"</b>\n"+r.type+"\n\nEntry zone: <code>"+fx(z.lo)+" – "+fx(z.hi)+"</code>\nSL: <code>"+fx(r.sl)+"</code>\nTP1: <code>"+fx(r.tp1)+"</code>"+(r.tp1s?" ("+r.tp1s+")":"")+"\nTP2: <code>"+fx(r.tp2)+"</code>\nR:R "+r.rr1.toFixed(1)+" / "+r.rr2.toFixed(1)+" (worst fill "+w1.toFixed(1)+" / "+w2.toFixed(1)+")"+(r.pending?"\n⏳ FORMING: "+(d?"BUY":"SELL")+" STOP at <code>"+fx(r.entry)+"</code>. Not live until price gets there. Valid 4h.":"\nSkip if price is already past <code>"+fx(w)+"</code>")+(r.extra?"\n"+r.extra:"")+"\n🕒 "+r.when;}
 
@@ -374,11 +408,13 @@ s.h4=await getC(ws,sym,"H4");await sleep(DELAY);s.h1=await getC(ws,sym,"H1");awa
 try{s.d1=await getC(ws,sym,"D1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 try{s.w1=await getC(ws,sym,"W1");}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;}await sleep(DELAY);
 const m=await getC(ws,sym,"M15");await sleep(DELAY);
+try{collectStructure(sym,s.h1,m,out);}catch(e){console.log("structure error",sym,e.message);}
 let a=null;try{a=analyze(s,m);}catch(e){console.log("analyze error",sym,e.message);}
 let dd=null;try{dd=s.d1?daily(s.d1,m):null;}catch(e){console.log("daily error",sym,e.message);}
 if(dd)collectDaily(sym,dd,m,out);
-if(a){if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir,a.z);if(tg){a.stage="TRIGGERED";a.tg=tg;a.components.entry=10;a.score=Math.min(100,a.score+10);a.sc=a.score; a.poiScore=a.score;}}
-}}
+try{const m5=await getC(ws,sym,"M5");await sleep(DELAY);collect5m(sym,m5,dd&&dd.lv.bias,out);}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;console.log("5m error",sym,e.message);}
+if(a){try{if(a.stage==="ARMED"){const tg=await trigger(ws,sym,a.dir,a.z);if(tg){a.stage="TRIGGERED";a.tg=tg;a.components.entry=10;a.score=Math.min(100,a.score+10);a.sc=a.score;a.poiScore=a.score;}}
+a.name=nm(sym);a.time=utc(m[m.length-2].t+900);collectScan(sym,a,m,out);}catch(e){if(e.message==="closed"||e.message==="timeout")throw e;console.log("scanner error",sym,e.message);}}}
 
 async function scanAll(ws){const out=[];await CT.discover(ws,WATCH,OPEN,{V,BC,SJ,SY});
 const syms=Object.keys(WATCH).filter(s=>OPEN[s]!==false);let i=0,fatal=null,ok=0;
@@ -390,7 +426,7 @@ return out;}
 
 function muted(T,sym,kind,now,cfg){let n=0,sum=0;for(const k in T){const s=T[k];if(s.sym!==sym||s.kind!==kind||s.status==="CANCELLED"||s.closed==null||s.r==null||s.closed>now||now-s.closed>2592e3)continue;n++;sum+=s.r;}return n>=cfg.autoOffN&&sum<cfg.autoOffR;}
 function gateSig(T,sym,x,now,day0,cfg){if(cfg.legacy)return"";
-for(const k in T){const s=T[k];if(s.sym!==sym||s.status==="CANCELLED")continue;
+for(const k in T){const s=T[k];if(s.sym!==sym||s.kind!==x.kind||s.status==="CANCELLED")continue;
 if(s.closed==null||s.closed>now)return"already active";
 if(now-s.closed<cfg.cooldownSec)return"cooldown";
 if(cfg.sameDirLoss&&s.dir===x.dir&&s.status==="LOSS"&&s.closed>=day0)return"same side lost today";}
@@ -399,7 +435,7 @@ async function sendAll(out){const todo=out.filter(x=>!state.sent[x.key]&&!RS.sig
 console.log("new alerts:",todo.length);let n=0;
 for(const x of todo){const why=gateSig(RS.sigs,x.sym,{dir:x.r.dir,kind:x.r.kind||"SCAN"},Date.now()/1000,D0(),CFG);if(why){console.log("blocked",x.key,why);continue;}
 if(n>=CFG.maxPerRun)break;
-let png=null;try{png=chartPNG(x.m,x.r);}catch(e){console.log("chart failed:",e.message);}
+let png=null;try{png=x.r.map?mapPNG(x.h1,x.r):chartPNG(x.m,x.r);}catch(e){console.log("chart failed:",e.message);}
 if(DRY){console.log("---\n"+tgCaption(x.r).replace(/<[^>]+>/g,"")+"\n(chart: "+(png?png.length+" bytes":"none")+")");
 n++;if(png&&process.env.OUT_DIR)fs.writeFileSync(process.env.OUT_DIR+"/alert-"+n+".png",png);continue;}
 if(await tgSend(tgCaption(x.r),png)){state.sent[x.key]=Date.now();n++;record(x);saveState();saveRes();}
@@ -423,4 +459,4 @@ if(scanFailed||trackFailed)process.exitCode=1;}
 
 if(require.main===module){setTimeout(()=>{console.log("Run timed out.");process.exit(1);},7*60*1000).unref();
 main().catch(e=>{console.log("fatal:",e.message);process.exit(1);});}
-module.exports={judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,entrySequence,scoreSetup,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};
+module.exports={collect5m,mapPNG,collectStructure,judge,summary,RS,scanAll,sendAll,chartPNG,tgCaption,entrySequence,scoreSetup,setCanvas:f=>{createCanvas=f;},WATCH,OPEN,state};

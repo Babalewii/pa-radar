@@ -33,6 +33,7 @@ select{background:#1e293b;color:#f1f5f9;border:0;border-radius:10px;padding:8px;
 <div id="p-Chart" hidden><select id="sym"></select><div class="chips" id="ctf"></div><div class="chips" id="lay"></div><div id="chart"></div><div class="meta" id="cinfo"></div></div>
 <div id="p-Backtest" hidden><select id="bsym"></select><button class="chip on" id="run">Run backtest</button> <button class="chip on" id="run2">Daily backtest: old vs new rules</button><div id="bout"></div></div><div id="p-Stats" hidden></div>
 <div class="foot"><button class="cp" id="tgtest">Send test alert to Telegram</button><br><br>Not financial advice. Trading is risky.</div></div>
+<script src="engine.js"></script>
 <script>
 const V="Volatility",BC="Boom/Crash",SJ="Step/Jump",SY="Other Synth",FX="Forex",MET="Metals",EN="Energy",IDX="Indices",CRY="Crypto";
 const CATORD=[V,BC,SJ,SY,FX,MET,EN,IDX,CRY];
@@ -200,7 +201,7 @@ if(lw<lv.dopen&&lw<=lv.pdm)mk("WICK",d,lw);}
 return out;}
 // ===== CHART PATTERNS (breakout close of a 15M candle) + QM RETEST =====
 function chartPatterns(c,cfg){const n=c.length,out=[];if(n<60)return out;
-const a=atr(c),S=swings(c.slice(-160),3).map(s=>({...s,i:s.i+Math.max(0,n-160)})),H=S.filter(s=>s.t==="H"),L=S.filter(s=>s.t==="L");
+const a=atr(c),S=swings(c.slice(-160).map(k=>cfg.line?{h:k.c,l:k.c}:k),3).map(s=>({...s,i:s.i+Math.max(0,n-160)})),H=S.filter(s=>s.t==="H"),L=S.filter(s=>s.t==="L");
 const pt=(i,p)=>[c[i].t,p];const add=(kind,d,i,stop,move,draw)=>{const e=c[i].c,sl=stop-d*cfg.slAtr*a,r=(e-sl)*d;
 if(r<=0||r>cfg.maxRiskAtr*a||move<1.2*r||(c[n-1].c-sl)*d<=0||out.some(x=>x.dir===d))return;
 out.push({kind,dir:d,entry:e,sl,tp1:e+d*r,tp1s:"1R",tp2:e+d*move,t:c[i].t,ts:c[i].t,draw});};
@@ -235,7 +236,11 @@ if(!touch(k)||c.slice(z.i+1,i).some(q=>touch(d===-1?q.h:q.l))||(c[i].c-x.p)*d<=0
 add("QM_RETEST",d,i,k,Math.abs(c[i].c-z.p),[[x,o,y,z].map(s=>pt(s.i,s.p)),[pt(x.i,x.p),pt(i,x.p)]]);break;}}
 return out;}
 const PATL=[];
-function safePatterns(c,cfg){try{return chartPatterns(c,cfg);}catch(e){console.warn("pattern error",e.message);return[];}}
+// Candles first, then the line (close) view verifies. Line-only finds need a confirming candle.
+function viewPatterns(c,cfg){const A=chartPatterns(c,cfg),B=chartPatterns(c,{...cfg,line:1});
+A.forEach(x=>x.view=B.some(y=>y.dir===x.dir)?"candles + line agree":"candles only");
+B.forEach(y=>{if(!A.some(x=>x.dir===y.dir)&&pat(c.filter(k=>k.t<=y.t),y.dir))A.push({...y,view:"line view + candle confirmation"});});return A;}
+function safePatterns(c,cfg){try{return viewPatterns(c,cfg);}catch(e){console.warn("pattern error",e.message);return[];}}
 function daily(d1,m15,day0,cfg){cfg=cfg||CFG;day0=day0||D0();const lv=dayLevels(d1,day0,cfg);if(!lv)return null;
 const f0=m15.find(k=>k.t>=day0);if(lv.dopen==null&&f0)lv.dopen=f0.o;
 const c=m15.slice(0,-1),i0=c.findIndex(k=>k.t>=day0),res={lv,sigs:[]};if(i0<0||c.length<30)return res;
@@ -251,7 +256,7 @@ break;}}
 sigs.forEach(x=>{x.type=x.kind==="SWEEP"?(x.dir===1?"PDL Sweep + 15M Bullish BOS":"PDH Sweep + 15M Bearish BOS"):x.kind==="WICK"?"Daily Wick Fill + 15M "+(x.dir===1?"Bullish":"Bearish")+" BOS":"Inside Bar Breakout ("+(x.dir===1?"long":"short")+")";
 x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);});
 if(!cfg.legacy)safePatterns(c,cfg).forEach(x=>{if(c.findIndex(k=>k.t===x.t)<i0||(cfg.biasGate&&lv.bias===(x.dir===1?"BEARISH":"BULLISH")))return;
-x.type=x.kind.replace(/_/g," ")+" ("+(x.dir===1?"long":"short")+")";x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);sigs.push(x);});
+x.type=x.kind.replace(/_/g," ")+" ("+(x.dir===1?"long":"short")+") · "+x.view;x.rr1=Math.abs(x.tp1-x.entry)/Math.abs(x.entry-x.sl);x.rr2=Math.abs(x.tp2-x.entry)/Math.abs(x.entry-x.sl);x.sess=sessOf(x.t+900);sigs.push(x);});
 res.sigs=sigs.filter(x=>cfg.legacy||!["SWEEP","WICK","INSIDE"].includes(x.kind)).sort((a,b)=>b.t-a.t);return res;}
 
 // ===== SIGNAL TRACKER: dedupe, one management rule, expiry, per-setup mute =====
@@ -275,8 +280,8 @@ if(s.closed==null||s.closed>now)return"already active";
 if(now-s.closed<cfg.cooldownSec)return"cooldown";
 if(cfg.sameDirLoss&&s.dir===x.dir&&s.status==="LOSS"&&s.closed>=day0)return"same side lost today";}
 return muted(T,sym,x.kind,now,cfg)?"muted setup":"";}
-let TRK={};try{TRK=JSON.parse(localStorage.getItem("pa-trk2")||"{}");}catch(e){}
-function trkSave(){const cut=Date.now()/1000-30*86400;for(const k in TRK)if(TRK[k].closed&&TRK[k].closed<cut)delete TRK[k];try{localStorage.setItem("pa-trk2",JSON.stringify(TRK));}catch(e){}}
+let TRK={};try{TRK=JSON.parse(localStorage.getItem("pa-trk-2027")||"{}");}catch(e){}
+function trkSave(){const cut=Date.now()/1000-30*86400;for(const k in TRK)if(TRK[k].closed&&TRK[k].closed<cut)delete TRK[k];try{localStorage.setItem("pa-trk-2027",JSON.stringify(TRK));}catch(e){}}
 function trkNotify(s){if(!TG_ON||Date.now()/1000-(s.closed||s.tp1At||0)>3600)return;
 const m={TP1:"✅ TP1 hit · take 50%, move SL to entry",WIN:"🏆 TP2 hit",BE:"⚪ Stopped at breakeven (TP1 banked)",LOSS:"🔴 Stop loss hit",EXPIRED:"⏱ Expired after 24h, close at market"}[s.status];
 if(m)tgEnqueue(()=>tgSend("<b>"+nm(s.sym)+"</b> "+(s.dir===1?"LONG":"SHORT")+"\n"+m+(s.r!=null?"\nResult: "+s.r.toFixed(2)+"R":"")));}
@@ -416,9 +421,9 @@ $("empty").hidden=rows.length>0;}
 
 // ===== DAILY TAB (signals feed, bias list, log, copy) =====
 let dst="SETUPS",dlog=[],dseen={};const CP=[],nm=x=>WATCH[x]?WATCH[x][0]:x;
-try{dlog=JSON.parse(localStorage.getItem("pa-dlog")||"[]");dlog.forEach(x=>dseen[x.k]=1);}catch(e){}
+try{dlog=JSON.parse(localStorage.getItem("pa-dlog-2027")||"[]");dlog.forEach(x=>dseen[x.k]=1);}catch(e){}
 function noteSigs(sym,dd){let ch=0;dd.sigs.forEach(x=>{const k=sym+"|"+x.kind+"|"+x.dir+"|"+x.t;if(dseen[k])return;dseen[k]=1;ch=1;dlog.unshift({k,sym,name:nm(sym),...x});});
-if(ch){dlog=dlog.slice(0,60);try{localStorage.setItem("pa-dlog",JSON.stringify(dlog));}catch(e){}}}
+if(ch){dlog=dlog.slice(0,60);try{localStorage.setItem("pa-dlog-2027",JSON.stringify(dlog));}catch(e){}}}
 const utc=t=>new Date(t*1000).toISOString().slice(5,16).replace("T"," ")+" UTC";
 function sigCard(r){const T=TRK[trkKey(r.sym,r)],st=T?" · "+T.status+(T.r!=null?" "+T.r.toFixed(2)+"R":""):"";const i=CP.push((r.dir===1?"BUY ":"SELL ")+r.name+"\nSetup: "+r.type+"\nEntry: "+fx(r.entry)+"\nSL: "+fx(r.sl)+"\nTP1: "+fx(r.tp1)+"\nTP2: "+fx(r.tp2))-1;
 return`<div class="card" onclick="openChart('${r.sym}')"><div class="row"><div><span class="name">${r.name}</span><span class="tag t-${r.kind==="SWEEP"?"REV":"CON"}">${r.kind==="SWEEP"?"REVERSAL":r.kind==="WICK"?"CONTINUATION":"BREAKOUT"}</span></div><span class="badge ${r.dir===1?"buy":"sell"}">${r.dir===1?"BUY":"SELL"}</span></div>
@@ -460,6 +465,9 @@ mk.push({time:f(x.t),position:x.dir===1?"belowBar":"aboveBar",color:x.dir===1?"#
 const d0=dd.sigs[0];if(d0&&LAY.Setup){L(d0.entry,"#f1f5f9","D Entry",0);L(d0.sl,"#ef4444","D SL",0);L(d0.tp1,"#22c55e","D TP1",0);L(d0.tp2,"#22c55e","D TP2",0);}}}
 PATL.splice(0).forEach(q=>chart.removeSeries(q));
 if(dd&&LAY.Setup&&ctf==="M15")dd.sigs.forEach(x=>(x.draw||[]).forEach(line=>{const q=chart.addLineSeries({color:"#facc15",lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});q.setData(line.map(([time,value])=>({time,value})));PATL.push(q);}));
+if(ctf==="H1"){const s=PAEngine.analyze(c,(await getC(WS,csym,"M15",300)).slice(0,-1))[0];if(s){const m=s.map;
+L(m.choch.lo,"#ef4444","CHoCH",0);L(m.choch.hi,"#ef4444","",0);L(m.zone.lo,"#f59e0b","Flip zone",0);L(m.zone.hi,"#f59e0b","",0);L(m.bos.p,"#f87171","BoS",2);
+if(m.line){const q=chart.addLineSeries({color:"#fff",lineWidth:2,priceLineVisible:false,lastValueVisible:false});q.setData([m.line.x,m.line.end].map(p=>({time:p.t,value:p.p})));PATL.push(q);}}}
 mk.sort((x,y)=>x.time-y.time);cs.setMarkers(mk);
 const g=signals[csym];if(LAY.Setup&&g){L(g.entry,"#f1f5f9","Entry",0);L(g.sl,"#ef4444","SL",0);L(g.t1,"#22c55e","TP1",0);L(g.t2,"#22c55e","TP2",0);}
 $("cinfo").innerHTML=`<span>${WATCH[csym][0]} · ${ctf}</span><span>${nz} zones${g?" · "+g.stage+" "+(g.dir===1?"BUY":"SELL"):""}${dd?" · D1 "+dd.lv.bias:""}</span>`;
