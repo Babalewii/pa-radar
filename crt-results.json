@@ -1,3 +1,22 @@
 {
- "sigs": {}
+ "sigs": {
+  "CRT|S|Crash 99 Index|-1|97745.31|97766.63|TRIGGERED": {
+   "key": "CRT|S|Crash 99 Index|-1|97745.31|97766.63|TRIGGERED",
+   "sym": "Crash 99 Index",
+   "name": "Crash 99 Index",
+   "dir": -1,
+   "kind": "CRT",
+   "type": "CRT liquidity · H1 range raid → M5 break → retest",
+   "entry": 97747.693,
+   "elo": 97736.57930089286,
+   "ehi": 97758.80669910714,
+   "sl": 97792.14779642857,
+   "tp1": 97703.23820357143,
+   "tp2": 97675.451,
+   "from": 1798848900,
+   "sent": 1798848940,
+   "status": "OPEN",
+   "pending": false
+  }
+ }
 }
