@@ -15,8 +15,48 @@
    "tp2": 97675.451,
    "from": 1798848900,
    "sent": 1798848940,
+   "status": "BE",
+   "pending": false,
+   "r": 0.5,
+   "tp1At": 1798849800,
+   "closed": 1798853400
+  },
+  "CRT|S|Multi Step 4 Index|1|10681.60|10683.70|TRIGGERED": {
+   "key": "CRT|S|Multi Step 4 Index|1|10681.60|10683.70|TRIGGERED",
+   "sym": "Multi Step 4 Index",
+   "name": "Multi Step 4 Index",
+   "dir": 1,
+   "kind": "CRT",
+   "type": "CRT liquidity · H1 range raid → M5 break → retest",
+   "entry": 10684.6,
+   "elo": 10683.529464285715,
+   "ehi": 10685.670535714286,
+   "sl": 10680.317857142856,
+   "tp1": 10692.6,
+   "tp2": 10700.6,
+   "from": 1798872000,
+   "sent": 1798872307,
+   "status": "OPEN",
+   "pending": false
+  },
+  "CRT|S|Volatility 10 Blitz Index|-1|107125.4|107177.1|TRIGGERED": {
+   "key": "CRT|S|Volatility 10 Blitz Index|-1|107125.4|107177.1|TRIGGERED",
+   "sym": "Volatility 10 Blitz Index",
+   "name": "Volatility 10 Blitz Index",
+   "dir": -1,
+   "kind": "CRT",
+   "type": "CRT liquidity · H1 range raid → M5 break → retest",
+   "entry": 107108.54,
+   "elo": 107084.2496955357,
+   "ehi": 107132.83030446428,
+   "sl": 107205.70121785713,
+   "tp1": 107052.9185,
+   "tp2": 106918.975,
+   "from": 1798872000,
+   "sent": 1798872309,
    "status": "OPEN",
    "pending": false
   }
- }
+ },
+ "sumDay": 20820
 }
